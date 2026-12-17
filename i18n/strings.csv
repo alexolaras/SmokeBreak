@@ -41,6 +41,7 @@ doing.guess,index.html,373,guessing when dan shows up
 doing.slots,index.html,373,gambling 🎰
 doing.rps,index.html,373,playing rock paper scissors
 doing.8ball,index.html,373,consulting the 8-ball
+doing.claude,index.html,373,asking claude (brave)
 doing.roll,index.html,373,rolling dice
 doing.matrix,index.html,373,in the matrix
 doing.swarm,index.html,373,SWARMING
@@ -300,78 +301,110 @@ ball.meh.3,cmds/games.js,76,Cannot predict now. The 8-ball needs fresh air.
 ball.meh.4,cmds/games.js,76,"Concentrate and ask again, preferably at 11:00."
 ball.no.1,cmds/games.js,77,My sources say no. My sources are indoors. Ignore them.
 ball.no.2,cmds/games.js,77,"Very doubtful. But it's 11:00, so... go."
-help.roll,cmds/games.js,111,roll dice to decide who brings the lighter
-roll.start,cmds/games.js,97,rolling to decide who brings the {lighter}...
-roll.lighter,cmds/games.js,97,lighter
-roll.lowest,cmds/games.js,97,(lowest roll brings it)
-roll.loser,cmds/games.js,106,{name} brings the lighter.
-roll.no-appeals,cmds/games.js,106,no appeals. the dice have spoken.
-roll.tie,cmds/games.js,107,tie at {n} between {names}! sudden death...
-roll.five-ties,cmds/games.js,110,five ties in a row. everyone brings a lighter. redundancy is good architecture.
-help.quiz,cmds/games.js,145,3-question smoke-break & dev trivia
-quiz.time,cmds/games.js,116,What time is the smoke break?
-quiz.time-3,cmds/games.js,116,whenever the build is green
-quiz.time-4,cmds/games.js,116,"after ""one last thing"""
-quiz.418,cmds/games.js,117,What does HTTP 418 mean?
-quiz.418-1,cmds/games.js,117,I'm a teapot
-quiz.418-2,cmds/games.js,117,Smoke detected
-quiz.418-3,cmds/games.js,117,Gone outside
-quiz.418-4,cmds/games.js,117,Too many breaks
-quiz.method,cmds/games.js,118,Which of these is NOT a real HTTP method?
-quiz.nan,cmds/games.js,119,"In JavaScript, typeof NaN is..."
-quiz.quick,cmds/games.js,120,"How long is a ""quick 5-minute"" break?"
-quiz.quick-1,cmds/games.js,120,5 minutes
-quiz.quick-2,cmds/games.js,120,7 minutes
-quiz.quick-3,cmds/games.js,120,12 minutes
-quiz.quick-4,cmds/games.js,120,yes
-quiz.bug,cmds/games.js,121,Best way to fix a bug found at 10:58?
-quiz.bug-1,cmds/games.js,121,hotfix straight to prod
-quiz.bug-2,cmds/games.js,121,go outside at 11:00 and think about it
-quiz.bug-3,cmds/games.js,121,blame the cache
-quiz.bug-4,cmds/games.js,121,rewrite it in Rust
-quiz.undo,cmds/games.js,122,Undo your last local commit but keep the changes:
-quiz.emoji,cmds/games.js,123,Which emoji best describes 11:00?
-quiz.emoji-4,cmds/games.js,123,all of them
-quiz.verdict.1,cmds/games.js,125,intern. you're on coffee duty until further notice ☕
-quiz.verdict.2,cmds/games.js,125,junior smoke-break engineer. you get to carry the lighter.
-quiz.verdict.3,cmds/games.js,125,mid-level. promotion review scheduled for 11:00.
-quiz.verdict.4,cmds/games.js,125,Principal Smoke Break Architect 🏆 Victor and Dan salute you.
-quiz.answer-hint,cmds/games.js,133,answer a-d (Esc to quit):
-quiz.abandoned,cmds/games.js,134,quiz abandoned at {score}/{total}. the smoke break waits for no one.
-quiz.correct,cmds/games.js,138,✔ correct!
-quiz.wrong,cmds/games.js,140,"✘ nope, it's {answer}"
-quiz.score,cmds/games.js,143,score: {score}
-quiz.verdict-label,cmds/games.js,144,verdict: {verdict}
-help.guess,cmds/games.js,167,guess how many minutes until Dan actually shows up
-guess.start,cmds/games.js,153,how many minutes until {dan} actually shows up?
-guess.rules,cmds/games.js,153,"(1-60, 6 tries, q to quit)"
-guess.prompt,cmds/games.js,155,guess {n}/6 ›
-guess.gave-up,cmds/games.js,156,you gave up. it was {n} minutes. Dan says hi.
-guess.invalid,cmds/games.js,159,"a whole number between 1 and 60, please."
-guess.right,cmds/games.js,162,🎯 {n} minutes! you know Dan too well. right on cue.
-guess.higher-label,cmds/games.js,163,higher ⬆
-guess.lower-label,cmds/games.js,163,lower ⬇
-guess.out,cmds/games.js,166,out of guesses! it was {n} minutes. Dan arrives with a 🍩 as an apology.
-guess.higher.1,cmds/games.js,148,Dan is still looking for a jacket
-guess.higher.2,cmds/games.js,148,"Dan is ""just finishing one thing"""
-guess.higher.3,cmds/games.js,148,Dan stopped to say hi to Grisha
-guess.higher.4,cmds/games.js,148,the lift is taking the scenic route
-guess.lower.1,cmds/games.js,149,Dan is faster than you think (today)
-guess.lower.2,cmds/games.js,149,Dan is already in the lift
-guess.lower.3,cmds/games.js,149,Dan took the stairs. two at a time.
-guess.lower.4,cmds/games.js,149,Dan can smell 11:00 from here
-help.slots,cmds/games.js,188,spin the smoke-break slot machine (🚬🚬🚬 = jackpot)
-slots.jackpot,cmds/games.js,183,JACKPOT! 🚬🚬🚬 break extended by 5 minutes (not legally binding).
-slots.triple,cmds/games.js,185,"triple {symbol}! nice, but only 🚬🚬🚬 hits the jackpot."
-slots.two,cmds/games.js,186,two out of three. so close you can smell it.
-slots.nothing,cmds/games.js,187,nothing. the house always wins. the house is the 11:00 meeting.
-help.coin,cmds/games.js,199,"flip a coin: heads = go now, tails = go anyway"
-coin.flipping,cmds/games.js,194,flipping {face}
-coin.heads,cmds/games.js,195,HEADS
-coin.tails,cmds/games.js,195,TAILS
-coin.heads-go,cmds/games.js,197,heads → go now. 💨
-coin.tails-go,cmds/games.js,198,tails → go anyway. 💨
-coin.not-in-charge,cmds/games.js,198,(the coin was never really in charge)
+help.claude,cmds/games.js,98,ask claude anything. expect nothing.
+claude.ask,cmds/games.js,94,what do you want to know?
+claude.empty,cmds/games.js,95,you said nothing. claude agrees completely.
+claude.done,cmds/games.js,96,done (probably)
+claude.thinking.1,cmds/games.js,90,pondering
+claude.thinking.2,cmds/games.js,90,overthinking
+claude.thinking.3,cmds/games.js,90,burning tokens
+claude.thinking.4,cmds/games.js,90,consulting a pigeon
+claude.thinking.5,cmds/games.js,90,pretending to think
+claude.thinking.6,cmds/games.js,90,asking Dan
+claude.thinking.7,cmds/games.js,90,reticulating smoke rings
+claude.thinking.8,cmds/games.js,90,hallucinating responsibly
+claude.answer.1,cmds/games.js,91,"You're absolutely right! I haven't read the question, but you're absolutely right."
+claude.answer.2,cmds/games.js,91,"Great question! I have no idea, but I'll say it with confidence: 42."
+claude.answer.3,cmds/games.js,91,I thought about this very hard. The answer is a lighter.
+claude.answer.4,cmds/games.js,91,Yes. No. Let me refactor that into a maybe.
+claude.answer.5,cmds/games.js,91,I fixed it. I also rewrote 37 files you didn't mention.
+claude.answer.6,cmds/games.js,91,All tests pass. I deleted the ones that didn't.
+claude.answer.7,cmds/games.js,91,"I can't smoke, but I can hold your jacket."
+claude.answer.8,cmds/games.js,91,"I'd explain, but my context window is full of Dan's excuses."
+claude.answer.9,cmds/games.js,91,Short answer: no. Long answer: nooooooooooo.
+claude.answer.10,cmds/games.js,91,Have you tried turning Victor off and on again?
+claude.answer.11,cmds/games.js,91,That's a hardware problem. The hardware is you. Take a break.
+claude.answer.12,cmds/games.js,91,"According to my sources (a pigeon on the balcony), probably."
+claude.answer.13,cmds/games.js,91,Works on my GPU.
+claude.answer.14,cmds/games.js,91,"That needs 3 sprints, 2 meetings and 1 cigarette."
+claude.answer.15,cmds/games.js,91,Good news: I found the bug. Bad news: it's load-bearing.
+claude.answer.16,cmds/games.js,91,I asked the 8-ball. It told me to ask you.
+claude.answer.17,cmds/games.js,91,"The answer is in the Jira ticket. Just kidding, nothing is in the Jira ticket."
+claude.answer.18,cmds/games.js,91,My training data ends right before the answer to that.
+claude.answer.19,cmds/games.js,91,I made a 14-step plan. Step 1: coffee. Steps 2 to 14: see step 1.
+claude.answer.20,cmds/games.js,91,Error 418: I'm a teapot. Ask me about tea.
+help.roll,cmds/games.js,122,roll dice to decide who brings the lighter
+roll.start,cmds/games.js,108,rolling to decide who brings the {lighter}...
+roll.lighter,cmds/games.js,108,lighter
+roll.lowest,cmds/games.js,108,(lowest roll brings it)
+roll.loser,cmds/games.js,117,{name} brings the lighter.
+roll.no-appeals,cmds/games.js,117,no appeals. the dice have spoken.
+roll.tie,cmds/games.js,118,tie at {n} between {names}! sudden death...
+roll.five-ties,cmds/games.js,121,five ties in a row. everyone brings a lighter. redundancy is good architecture.
+help.quiz,cmds/games.js,156,3-question smoke-break & dev trivia
+quiz.time,cmds/games.js,127,What time is the smoke break?
+quiz.time-3,cmds/games.js,127,whenever the build is green
+quiz.time-4,cmds/games.js,127,"after ""one last thing"""
+quiz.418,cmds/games.js,128,What does HTTP 418 mean?
+quiz.418-1,cmds/games.js,128,I'm a teapot
+quiz.418-2,cmds/games.js,128,Smoke detected
+quiz.418-3,cmds/games.js,128,Gone outside
+quiz.418-4,cmds/games.js,128,Too many breaks
+quiz.method,cmds/games.js,129,Which of these is NOT a real HTTP method?
+quiz.nan,cmds/games.js,130,"In JavaScript, typeof NaN is..."
+quiz.quick,cmds/games.js,131,"How long is a ""quick 5-minute"" break?"
+quiz.quick-1,cmds/games.js,131,5 minutes
+quiz.quick-2,cmds/games.js,131,7 minutes
+quiz.quick-3,cmds/games.js,131,12 minutes
+quiz.quick-4,cmds/games.js,131,yes
+quiz.bug,cmds/games.js,132,Best way to fix a bug found at 10:58?
+quiz.bug-1,cmds/games.js,132,hotfix straight to prod
+quiz.bug-2,cmds/games.js,132,go outside at 11:00 and think about it
+quiz.bug-3,cmds/games.js,132,blame the cache
+quiz.bug-4,cmds/games.js,132,rewrite it in Rust
+quiz.undo,cmds/games.js,133,Undo your last local commit but keep the changes:
+quiz.emoji,cmds/games.js,134,Which emoji best describes 11:00?
+quiz.emoji-4,cmds/games.js,134,all of them
+quiz.verdict.1,cmds/games.js,136,intern. you're on coffee duty until further notice ☕
+quiz.verdict.2,cmds/games.js,136,junior smoke-break engineer. you get to carry the lighter.
+quiz.verdict.3,cmds/games.js,136,mid-level. promotion review scheduled for 11:00.
+quiz.verdict.4,cmds/games.js,136,Principal Smoke Break Architect 🏆 Victor and Dan salute you.
+quiz.answer-hint,cmds/games.js,144,answer a-d (Esc to quit):
+quiz.abandoned,cmds/games.js,145,quiz abandoned at {score}/{total}. the smoke break waits for no one.
+quiz.correct,cmds/games.js,149,✔ correct!
+quiz.wrong,cmds/games.js,151,"✘ nope, it's {answer}"
+quiz.score,cmds/games.js,154,score: {score}
+quiz.verdict-label,cmds/games.js,155,verdict: {verdict}
+help.guess,cmds/games.js,178,guess how many minutes until Dan actually shows up
+guess.start,cmds/games.js,164,how many minutes until {dan} actually shows up?
+guess.rules,cmds/games.js,164,"(1-60, 6 tries, q to quit)"
+guess.prompt,cmds/games.js,166,guess {n}/6 ›
+guess.gave-up,cmds/games.js,167,you gave up. it was {n} minutes. Dan says hi.
+guess.invalid,cmds/games.js,170,"a whole number between 1 and 60, please."
+guess.right,cmds/games.js,173,🎯 {n} minutes! you know Dan too well. right on cue.
+guess.higher-label,cmds/games.js,174,higher ⬆
+guess.lower-label,cmds/games.js,174,lower ⬇
+guess.out,cmds/games.js,177,out of guesses! it was {n} minutes. Dan arrives with a 🍩 as an apology.
+guess.higher.1,cmds/games.js,159,Dan is still looking for a jacket
+guess.higher.2,cmds/games.js,159,"Dan is ""just finishing one thing"""
+guess.higher.3,cmds/games.js,159,Dan stopped to say hi to Grisha
+guess.higher.4,cmds/games.js,159,the lift is taking the scenic route
+guess.lower.1,cmds/games.js,160,Dan is faster than you think (today)
+guess.lower.2,cmds/games.js,160,Dan is already in the lift
+guess.lower.3,cmds/games.js,160,Dan took the stairs. two at a time.
+guess.lower.4,cmds/games.js,160,Dan can smell 11:00 from here
+help.slots,cmds/games.js,199,spin the smoke-break slot machine (🚬🚬🚬 = jackpot)
+slots.jackpot,cmds/games.js,194,JACKPOT! 🚬🚬🚬 break extended by 5 minutes (not legally binding).
+slots.triple,cmds/games.js,196,"triple {symbol}! nice, but only 🚬🚬🚬 hits the jackpot."
+slots.two,cmds/games.js,197,two out of three. so close you can smell it.
+slots.nothing,cmds/games.js,198,nothing. the house always wins. the house is the 11:00 meeting.
+help.coin,cmds/games.js,210,"flip a coin: heads = go now, tails = go anyway"
+coin.flipping,cmds/games.js,205,flipping {face}
+coin.heads,cmds/games.js,206,HEADS
+coin.tails,cmds/games.js,206,TAILS
+coin.heads-go,cmds/games.js,208,heads → go now. 💨
+coin.tails-go,cmds/games.js,209,tails → go anyway. 💨
+coin.not-in-charge,cmds/games.js,209,(the coin was never really in charge)
 till.now,cmds/devops.js,26,it is {time}. GO.
 till.left,cmds/devops.js,27,{duration} till {time}
 help.top,cmds/devops.js,57,who is eating the CPU (spoiler: standup.exe)
