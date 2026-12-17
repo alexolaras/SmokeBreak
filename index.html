@@ -721,8 +721,8 @@
     function dispatch(v, raw) {
       currentCmd = '';
       if (/\b(async|await)\b/.test(v)) return [`<span class="r">${tr('async.error')}</span> ${tr('async.banned')}`, `<span class="d">${tr('async.anyway')}</span>`];
-      const hit = lookup(v);
-      if (!hit) return state.people.includes(v) ? profile(v) : notFound(v);  // a crew member's name shows their profile
+      const hit = lookup(v), crew = state.people.includes(v);
+      if (!hit || (crew && hit.c.crewFirst)) return crew ? profile(v) : notFound(v);  // a crew member's name shows their profile, but never hides a command without crewFirst
       currentCmd = hit.c.names[0];
       const rawLine = raw.trim().replace(/\s+/g, ' ');
       return hit.c.fn(v.slice(hit.name.length).trim(), { input: v, rawArgs: rawLine.slice(hit.name.length).trim() });

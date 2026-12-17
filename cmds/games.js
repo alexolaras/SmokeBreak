@@ -95,7 +95,7 @@
     if (!q) return [s('d', tr('claude.empty'))];
     await SB.step(pick(CLAUDE_THINKING) + ' ', tr('claude.done'), 'o', 900);
     return [`${s('o', '✻')} ${pick(CLAUDE_ANSWERS)}`];
-  }, { help: tr('help.claude'), usage: 'claude <question>', group: G, prefix: true });
+  }, { help: tr('help.claude'), usage: 'claude <question>', group: G, prefix: true, crewFirst: true });  // someone may be called claude
 
   // ---------- roll for the lighter ----------
   const DIE = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
