@@ -86,6 +86,17 @@
     return [`${s('d', tr('ball.you-asked'))} ${SB.esc(q)}`, `🎱 ${s(cls, answer)}`];
   }, { help: tr('help.8ball'), usage: '8ball <question>', group: G, prefix: true });
 
+  // ---------- claude: polite, confident and no help at all (canned answers; the question stays on the page) ----------
+  const CLAUDE_THINKING = L10n.list('claude.thinking');
+  const CLAUDE_ANSWERS = L10n.list('claude.answer');
+
+  SB.add('claude', async (args, ctx) => {
+    const q = ctx.rawArgs || (await SB.ask(tr('claude.ask'))).trim();
+    if (!q) return [s('d', tr('claude.empty'))];
+    await SB.step(pick(CLAUDE_THINKING) + ' ', tr('claude.done'), 'o', 900);
+    return [`${s('o', '✻')} ${pick(CLAUDE_ANSWERS)}`];
+  }, { help: tr('help.claude'), usage: 'claude <question>', group: G, prefix: true });
+
   // ---------- roll for the lighter ----------
   const DIE = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
