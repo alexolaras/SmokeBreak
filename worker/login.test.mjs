@@ -1,4 +1,4 @@
-// Checks who may log in as which name. Needs Node 22.13+ (node:sqlite): node worker/login.test.mjs
+// Checks who may log in as which name, and what an admin may do to others. Needs Node 22.13+ (node:sqlite): node worker/login.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -75,14 +75,16 @@ assert.equal(await work.login('alex'), 'pin needed');
 assert.equal(await work.login('alex', pin('5678')), 'ok');
 
 // a month without use frees a name and logs the old browsers out
+const mara = browser();
+assert.equal(await mara.login('mara', pin('5678')), 'ok');
 now += 29 * DAY;
-assert.equal(await thief.login('alex'), 'pin needed');
-await work.poll();  // using it counts, without typing the PIN
+assert.equal(await thief.login('mara'), 'pin needed');
+await mara.poll();  // using it counts, without typing the PIN
 now += 29 * DAY;
-assert.equal(await thief.login('alex'), 'pin needed');
+assert.equal(await thief.login('mara'), 'pin needed');
 now += 2 * DAY;
-assert.equal(await thief.login('alex', pin('4321')), 'ok');
-assert.equal((await work.post('/api/say', { text: 'hi' })).status, 401);
+assert.equal(await thief.login('mara', pin('4321')), 'ok');
+assert.equal((await mara.post('/api/say', { text: 'hi' })).status, 401);
 
 // names from before PINs: kept while used, asked for a PIN, free after a day or a logout
 const old = browser();
@@ -103,4 +105,50 @@ await here.login('eve', pin('1111'));
 db.exec("DELETE FROM pins WHERE name = 'eve'");
 await here.post('/api/logout');
 assert.equal(await here.login('eve', pin('2222')), 'ok', 'the lost login does not lock eve out');
+
+// only an admin mutes or removes, and never another admin
+const admin = browser(), zoe = browser(), say = { text: 'hi' };
+now += 60 * DAY;
+assert.equal(await admin.login('alex', pin('9999')), 'wrong pin', "an admin's name never becomes free");
+assert.equal(await admin.login('alex', pin('5678')), 'ok');
+assert.equal(await zoe.login('zoe', pin('1111')), 'ok');
+assert.equal((await admin.post('/api/login', { who: 'alex' })).admin, true);
+assert.equal((await zoe.post('/api/login', { who: 'zoe' })).admin, false);
+assert.equal((await zoe.post('/api/login', { who: 'alex' })).admin, undefined, 'not without the PIN');
+for (const path of ['/api/mute', '/api/remove']) {
+  assert.equal((await browser().post(path, { to: 'zoe', minutes: 1 })).error, 'login first');
+  assert.equal((await zoe.post(path, { who: 'alex', to: 'dan', minutes: 1 })).error, 'admins only', 'a name in the body counts for nothing');
+  assert.equal((await admin.post(path, { to: 'alex', minutes: 1 })).error, 'is an admin');
+  assert.equal((await admin.post(path, { to: 'nobody', minutes: 1 })).error, 'no such user');
+}
+
+// a mute stops chat and pokes but not RSVPs, survives a restart, and ends by itself
+for (const minutes of [0, 2, 60, '5', undefined]) assert.equal((await admin.post('/api/mute', { to: 'zoe', minutes })).status, 400);
+assert.equal((await zoe.post('/api/say', say)).status, 200);
+for (const minutes of [1, 5, 15]) {
+  const res = await admin.post('/api/mute', { to: 'zoe', minutes });
+  assert.deepEqual([res.status, res.events.at(-1).kind, res.events.at(-1).value], [200, 'mute', `zoe ${minutes}`]);
+  smoke = start();
+  now += minutes * 60000 - 20000;
+  const refused = await zoe.post('/api/say', say);  // 10 s before the end
+  assert.deepEqual([refused.status, refused.error, refused.seconds], [403, 'muted', 10]);
+  now -= 9000;
+  assert.equal((await zoe.post('/api/poke', { to: 'alex' })).error, 'muted');
+  now -= 9000;
+  assert.equal((await zoe.post('/api/rsvp', { answer: 'yes' })).status, 200);
+  now += 20000;
+  assert.equal((await zoe.post('/api/say', say)).status, 200, 'over');
+}
+
+// removing logs the name out everywhere and frees it; the chat stays, and so does a mute
+await admin.post('/api/mute', { to: 'zoe', minutes: 15 });
+const gone = await admin.post('/api/remove', { to: 'zoe' });
+assert.equal(gone.status, 200);
+assert.ok(!gone.people.includes('zoe') && !('zoe' in gone.rsvp) && !('zoe' in gone.presence));
+assert.ok(gone.events.some(e => e.who === 'zoe' && e.kind === 'say'));
+assert.equal((await zoe.post('/api/say', say)).status, 401);
+assert.equal(await zoe.login('zoe'), 'pick a pin');
+assert.equal(await zoe.login('zoe', pin('2222')), 'ok');
+assert.equal((await zoe.post('/api/say', say)).error, 'muted');
+assert.equal((await admin.post('/api/say', say)).status, 200);
 console.log('login ok');
