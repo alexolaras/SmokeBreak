@@ -1,4 +1,4 @@
-"""Serves the 11:00 page plus a tiny shared login / RSVP / chat / poke API, stored in SQLite (smoke.db next to this file).
+"""Serves the 11:00 page plus a tiny shared login / RSVP / chat / poke / wall API, stored in SQLite (smoke.db next to this file).
 
 Run: python serve.py [port]   (default 8765, loopback only; the tunnel connects locally)
 Optional: set SMOKE_KEY=<key> to lock the API, then share the link as https://<tunnel>/#k=<key>
@@ -32,9 +32,15 @@ FIRST_CREW = ('victor', 'dan')  # who the crew starts with; grisha is left out o
 MAX_CREW = 50  # the page lists the oldest users, so names added later by a spammer can't push the crew out
 KEEP = timedelta(days=7)  # the page shows the last 50 events and today's RSVPs, so older rows are never read
 KEY = os.environ.get('SMOKE_KEY', '')  # empty: anyone with the link can use the API
+# the balcony wall, as in worker/index.js: WALL_W x WALL_H cells, one hex digit each (0: empty), never wiped
+WALL_W, WALL_H = 80, 45
+WALL_PAINT = re.compile(r'(?:[0-9a-z]{3}[0-9a-f])+')  # 3 base-36 digits for the cell, then the colour
+MAX_WALL_POSTS_PER_MIN = 600  # per client IP, apart from chat and pokes: drawing sends a few batches a second
 
 presence = {}  # who -> last check-in; transient on purpose, it is only about "right now"
 recent_posts = {}  # client IP -> times of its POSTs in the last minute
+recent_paints = {}  # the same for the wall
+wall = None  # {'cells': [hex digit per cell], 'v': batches painted}, read once and kept
 
 lock = threading.Lock()
 db = sqlite3.connect(ROOT / 'smoke.db', check_same_thread=False)
@@ -52,6 +58,7 @@ if not db.execute('SELECT 1 FROM users LIMIT 1').fetchone():
     db.executemany('INSERT INTO users (name, created_at) VALUES (?, ?)', [(name, time.time()) for name in FIRST_CREW])
     db.execute('INSERT OR IGNORE INTO users (name, created_at) SELECT who, MIN(at) FROM events GROUP BY who ORDER BY MIN(at)')
 db.execute('CREATE INDEX IF NOT EXISTS events_kind_at ON events (kind, at)')
+db.execute('CREATE TABLE IF NOT EXISTS wall (id INTEGER PRIMARY KEY, cells TEXT NOT NULL, v INTEGER NOT NULL)')
 # ponytail: pruned at startup only; prune in add_event too if the server ever runs for weeks
 db.execute('DELETE FROM events WHERE at < ?', (time.time() - KEEP.total_seconds(),))
 db.commit()
@@ -87,15 +94,41 @@ def check_in(query):
         del presence[min(presence, key=lambda k: presence[k]['seen'])]
 
 
-def is_rate_limited(ip):
+def is_rate_limited(ip, recent=recent_posts, limit=MAX_POSTS_PER_MIN):
     """Counts a POST from ip unless ip is already at the limit for the last minute. Caller holds the lock."""
     now = time.time()
-    times = [t for t in recent_posts.get(ip, ()) if now - t < 60]
-    limited = len(times) >= MAX_POSTS_PER_MIN
-    recent_posts[ip] = times if limited else times + [now]
-    if len(recent_posts) > MAX_PRESENCE:
-        del recent_posts[min(recent_posts, key=lambda k: recent_posts[k][-1])]
+    times = [t for t in recent.get(ip, ()) if now - t < 60]
+    limited = len(times) >= limit
+    recent[ip] = times if limited else times + [now]
+    if len(recent) > MAX_PRESENCE:
+        del recent[min(recent, key=lambda k: recent[k][-1])]
     return limited
+
+
+def wall_state():
+    """The wall, read from smoke.db the first time. A wall saved with another size starts empty. Caller holds the lock."""
+    global wall
+    if wall is None:
+        row = db.execute('SELECT cells, v FROM wall WHERE id = 1').fetchone()
+        fits = row and len(row[0]) == WALL_W * WALL_H
+        wall = {'cells': list(row[0]) if fits else ['0'] * (WALL_W * WALL_H), 'v': row[1] if row else 0}
+    return wall
+
+
+def wall_snapshot():
+    w = wall_state()
+    return {'w': WALL_W, 'h': WALL_H, 'v': w['v'], 'cells': ''.join(w['cells'])}
+
+
+def paint(cells):
+    """Paints a batch of cells (checked by the caller) and returns the wall's new version. Caller holds the lock."""
+    w = wall_state()
+    for i in range(0, len(cells), 4):
+        w['cells'][int(cells[i:i + 3], 36)] = cells[i + 3]
+    w['v'] += 1
+    with db:
+        db.execute('INSERT OR REPLACE INTO wall (id, cells, v) VALUES (1, ?, ?)', (''.join(w['cells']), w['v']))
+    return w['v']
 
 
 def snapshot():
@@ -132,6 +165,12 @@ def apply(path, data):
         if not NAME.match(to):
             return 400, {'error': 'bad name'}
         add_event(who, 'poke', to)
+    elif path == '/api/wall':
+        cells = data.get('cells')
+        if not isinstance(cells, str) or not WALL_PAINT.fullmatch(cells) \
+                or any(int(cells[i:i + 3], 36) >= WALL_W * WALL_H for i in range(0, len(cells), 4)):
+            return 400, {'error': 'bad paint'}
+        return 200, {'v': paint(cells)}
     else:
         return 404, {'error': 'not found'}
     return 200, snapshot()
@@ -162,10 +201,14 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path, _, query = self.path.partition('?')
-        if path != '/api/state':
+        if path not in ('/api/state', '/api/wall'):
             return super().do_GET()
         if not self.has_key():
             return self.send_json(403, {'error': 'bad key'})
+        if path == '/api/wall':
+            with lock:
+                payload = wall_snapshot()
+            return self.send_json(200, payload)
         with lock:
             check_in(dict(parse_qsl(query)))
             payload = snapshot()
@@ -186,11 +229,14 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(400, {'error': 'bad json'})
         if not isinstance(data, dict):
             return self.send_json(400, {'error': 'bad json'})
+        path = self.path.partition('?')[0]
         with lock:
-            if is_rate_limited(self.address_string()):
+            limited = is_rate_limited(self.address_string(), recent_paints, MAX_WALL_POSTS_PER_MIN) if path == '/api/wall' \
+                else is_rate_limited(self.address_string())
+            if limited:
                 status, payload = 429, {'error': 'slow down'}
             else:
-                status, payload = apply(self.path.partition('?')[0], data)
+                status, payload = apply(path, data)
         self.send_json(status, payload)
 
     def address_string(self):
@@ -198,8 +244,8 @@ class Handler(SimpleHTTPRequestHandler):
         return (headers and headers.get('Cf-Connecting-Ip')) or super().address_string()
 
     def log_request(self, code='-', size='-'):
-        # successful polls every 2 s would flood the console; failed ones (403, 500) still show
-        if code != 200 or not self.path.startswith('/api/state'):
+        # successful polls every 2 s, and the wall's polls and paint batches, would flood the console; failed ones still show
+        if code != 200 or not self.path.startswith(('/api/state', '/api/wall')):
             super().log_request(code, size)
 
 
