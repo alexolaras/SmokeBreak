@@ -113,4 +113,15 @@ await smoke.fetch(new Request('https://x/api/logout', { method: 'POST', headers:
 assert.equal(dan.readyState, 3, "dan's page is closed, so it reconnects as a guest");
 assert.equal(presence(guest, 'dan')?.live, undefined);
 
+// a removed name's page hears about it, is closed, and leaves no "seen" behind when the close comes through
+const eve = await connect(await sessionFor('eve'));
+assert.equal(presence(guest, 'eve').live, true);
+const removed = await smoke.fetch(new Request('https://x/api/remove', { method: 'POST', headers: { Cookie: await sessionFor('alex') }, body: JSON.stringify({ to: 'eve' }) }));
+assert.equal(removed.status, 200);
+assert.equal(eve.last().events.at(-1).kind, 'remove');
+assert.equal(eve.readyState, 3);
+smoke.webSocketClose(eve);
+assert.equal(presence(guest, 'eve'), undefined);
+assert.ok(!guest.last().people.includes('eve'));
+
 console.log('live ok');

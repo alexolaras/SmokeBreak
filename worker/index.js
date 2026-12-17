@@ -10,6 +10,9 @@ const BREAKS = ['11:00', '13:00', '16:00', '18:00'];
 const BREAK_MINUTES = 15;
 const MAX_PRESENCE = 200, MAX_POSTS_PER_MIN = 20, MAX_CREW = 50;
 const FIRST_CREW = ['victor', 'dan'];
+// who may mute and remove others. Only a name that already has a PIN belongs here: whoever claims it is the admin
+const ADMINS = ['alex'];
+const MUTE_MINUTES = [1, 5, 15];
 const KEEP_SECONDS = 7 * 24 * 3600;
 const COOKIE = 'sb_session';
 const SESSION_SECONDS = 400 * 24 * 3600;  // browsers cap cookies at 400 days; every page load renews it
@@ -98,6 +101,7 @@ export class Smoke extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS pins (name TEXT PRIMARY KEY, hash TEXT NOT NULL, seen REAL NOT NULL, tries INTEGER NOT NULL, locked_until REAL NOT NULL)');
     // one short-lived code per name lets another device of the same person log in
     this.sql.exec('CREATE TABLE IF NOT EXISTS link_codes (name TEXT PRIMARY KEY, code TEXT NOT NULL, expires REAL NOT NULL, tries INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS mutes (name TEXT PRIMARY KEY, until REAL NOT NULL)');
     if (!this.sql.exec('SELECT 1 FROM users LIMIT 1').toArray().length)
       for (const name of FIRST_CREW) this.sql.exec('INSERT INTO users (name, created_at) VALUES (?, ?)', name, Date.now() / 1000);
     this.sql.exec('DELETE FROM events WHERE at < ?', Date.now() / 1000 - KEEP_SECONDS);
@@ -262,8 +266,9 @@ export class Smoke extends DurableObject {
     const now = Date.now() / 1000;
     const current = this.sessionName(tokenHash);
     const saved = this.sql.exec('SELECT hash, seen, tries, locked_until FROM pins WHERE name = ?', who).toArray()[0];
-    if (current === who) return withCookie(json(200, { ...this.snapshot(), pin: !!saved }), cookie(token, SESSION_SECONDS));  // renews the cookie
-    const claimed = saved ? saved.seen > now - CLAIM_SECONDS
+    const admin = ADMINS.includes(who);  // the page shows the admin commands only then
+    if (current === who) return withCookie(json(200, { ...this.snapshot(), pin: !!saved, admin }), cookie(token, SESSION_SECONDS));  // renews the cookie
+    const claimed = saved ? admin || saved.seen > now - CLAIM_SECONDS  // an admin's name never becomes free
       : this.sql.exec('SELECT 1 FROM sessions WHERE name = ? AND created_at > ? LIMIT 1', who, now - NO_PIN_CLAIM_SECONDS).toArray().length > 0;
     const code = String(data.code ?? '').trim().toUpperCase();
     if (!claimed) {
@@ -294,7 +299,34 @@ export class Smoke extends DurableObject {
     this.sql.exec('INSERT OR IGNORE INTO users (name, created_at) VALUES (?, ?)', who, now);
     this.sessions.clear();
     this.cached = null;  // a new name joins the crew
-    return withCookie(json(200, { ...this.snapshot(), pin: !claimed || !!saved }), cookie(fresh, SESSION_SECONDS));
+    return withCookie(json(200, { ...this.snapshot(), pin: !claimed || !!saved, admin }), cookie(fresh, SESSION_SECONDS));
+  }
+
+  // what admins can do to others; returns the error, or null when it worked
+  moderate(path, who, data) {
+    if (!ADMINS.includes(who)) return json(403, { error: 'admins only' });
+    const to = String(data.to ?? '').toLowerCase();
+    if (!this.sql.exec('SELECT 1 FROM users WHERE name = ?', to).toArray().length) return json(404, { error: 'no such user' });
+    if (ADMINS.includes(to)) return json(400, { error: 'is an admin' });
+    if (path === '/api/mute') {
+      if (!MUTE_MINUTES.includes(data.minutes)) return json(400, { error: 'minutes must be 1, 5 or 15' });
+      this.sql.exec('INSERT OR REPLACE INTO mutes (name, until) VALUES (?, ?)', to, Date.now() / 1000 + data.minutes * 60);
+      this.addEvent(who, 'mute', `${to} ${data.minutes}`);
+      return null;
+    }
+    // the chat keeps what they said, and a mute outlives the removal, so coming back doesn't end it
+    for (const table of ['users', 'pins', 'sessions', 'link_codes', 'seen']) this.sql.exec(`DELETE FROM ${table} WHERE name = ?`, to);
+    this.sql.exec("DELETE FROM events WHERE who = ? AND kind = 'rsvp'", to);
+    this.sessions.clear();
+    this.lastSeen.delete(to);
+    this.presence.delete(to);
+    this.addEvent(who, 'remove', to);
+    // their open pages turn into guests (so closing doesn't save a "seen"), hear about it, then reconnect without the name
+    const pages = this.sockets().filter(ws => ws.deserializeAttachment()?.who === to);
+    for (const ws of pages) ws.serializeAttachment({ ...ws.deserializeAttachment(), who: '' });
+    this.broadcast();
+    for (const ws of pages) try { ws.close(4001, 'removed'); } catch { }
+    return null;
   }
 
   apply(path, who, data) {
@@ -302,6 +334,10 @@ export class Smoke extends DurableObject {
       const code = randomCode();
       this.sql.exec('INSERT OR REPLACE INTO link_codes (name, code, expires, tries) VALUES (?, ?, ?, 0)', who, code, Date.now() / 1000 + LINK_SECONDS);
       return json(200, { code, expires_in: LINK_SECONDS });
+    }
+    if (path === '/api/say' || path === '/api/poke') {
+      const left = (this.sql.exec('SELECT until FROM mutes WHERE name = ?', who).toArray()[0]?.until ?? 0) - Date.now() / 1000;
+      if (left > 0) return json(403, { error: 'muted', seconds: Math.ceil(left) });
     }
     if (path === '/api/rsvp') {
       if (data.answer !== 'yes' && data.answer !== 'no') return json(400, { error: 'answer must be yes or no' });
@@ -314,6 +350,9 @@ export class Smoke extends DurableObject {
       const to = String(data.to ?? '').toLowerCase();
       if (!NAME.test(to)) return json(400, { error: 'bad name' });
       this.addEvent(who, 'poke', to);
+    } else if (path === '/api/mute' || path === '/api/remove') {
+      const error = this.moderate(path, who, data);
+      if (error) return error;
     } else return json(404, { error: 'not found' });
     return json(200, this.snapshot());
   }

@@ -410,6 +410,11 @@
     // ---------- shared server (serve.py): rsvp, chat, pokes ----------
     let lastId = 0;
     const API_KEY = new URLSearchParams(location.hash.slice(1)).get('k') || '';  // only checked when serve.py runs with SMOKE_KEY
+    // refusals that get a friendly line instead of a segfault
+    const NUDGES = { muted: 'mute.nudge', 'no such user': 'admin.no-user', 'is an admin': 'admin.immune' };
+    // what a muted person reads: a random reason (a new one for every message they try to send) and the time left
+    const MUTE_REASONS = L10n.list('mute.reason');
+    const muteVars = seconds => ({ reason: pick(MUTE_REASONS), left: `${Math.floor(seconds / 60)}:${pad(seconds % 60)}` });
     async function api(path, body) {
       const headers = { 'X-Smoke-Key': API_KEY };
       const r = await fetch(path, body
@@ -417,6 +422,7 @@
         : { cache: 'no-store', headers });
       const data = await r.json().catch(() => ({}));
       if (r.status === 401) { setMe(''); throw new Error(tr('login.session-gone', { cmd: 'login <name>' })); }  // printed escaped
+      if (Object.hasOwn(NUDGES, data.error)) throw Object.assign(new Error(tr(NUDGES[data.error], muteVars(data.seconds))), { nudge: true });
       if (!r.ok) throw new Error(data.error || 'HTTP ' + r.status);
       return data;
     }
@@ -432,6 +438,13 @@
         const target = `<span class="${mine ? 'o' : 'c'}">${esc(e.value)}</span>`;
         print(`${time} 👉 ${tr('event.poked', { who, target })}${mine ? ` <span class="o">${tr('event.poked-you', { time: nextBreak().label })}</span>` : ''}`);
         if (mine && e.who !== state.me) shake();
+      } else if (e.kind === 'mute' || e.kind === 'remove') {
+        const [name, min] = e.value.split(' '), mine = name === state.me;
+        const left = Math.min(min * 60, e.at + min * 60 - Date.now() / 1000);  // below 0 when read after the mute ended
+        const you = !mine ? '' : e.kind === 'remove' ? tr('event.removed-you') : left > 0 ? tr('event.muted-you', muteVars(Math.ceil(left))) : '';
+        print(`${time} ${e.kind === 'mute' ? '🤫' : '👋'} ${esc(eventText(e))} <span class="o">${you}</span>`);
+        if (mine) shake();
+        if (mine && e.kind === 'remove') setMe('');  // the server has already logged this name out
       }
     }
 
@@ -457,6 +470,8 @@
     function eventText(e) {
       if (e.kind === 'say') return `${e.who}: ${e.value}`;
       if (e.kind === 'poke') return tr('event.poked', { who: e.who, target: e.value === state.me ? tr('common.you') : e.value });
+      if (e.kind === 'mute') { const [target, min] = e.value.split(' '); return tr('event.muted', { who: e.who, target, min }); }
+      if (e.kind === 'remove') return tr('event.removed', { who: e.who, target: e.value });
       return tr(e.value === 'yes' ? 'event.going' : 'event.said-no', { who: e.who });
     }
     function updateTabTitle() {
@@ -576,10 +591,13 @@
     // On the Cloudflare server the login also gives this browser a session cookie that claims the name;
     // a new name needs a PIN, and a claimed one its PIN or the code from `link` on a browser that has it (proof: { pin } or { code }).
     let noPin = false;  // logged in with a name from before PINs; serve.py has no PINs, so it stays false there
+    let adminName = '';  // the name the server called an admin at login; logging out or switching names ends it
     async function register(proof) {
       if (!state.online || !state.me) return '';
       try {
-        noPin = (await api('/api/login', { who: state.me, ...proof })).pin === false;
+        const r = await api('/api/login', { who: state.me, ...proof });
+        noPin = r.pin === false;
+        adminName = r.admin ? state.me : '';
         if (wsWho !== state.me) reconnectSocket();
         return '';
       }
@@ -693,11 +711,14 @@
       registry.push({ ...opts, names: free, fn, group });
     }
 
+    // the commands this person has: the admin ones don't exist for anyone else (the server refuses them too)
+    const commands = () => registry.filter(c => !c.admin || (state.me && state.me === adminName));
+
     function lookup(v) {
-      const exact = registry.find(c => c.names.includes(v));
+      const exact = commands().find(c => c.names.includes(v));
       if (exact) return { c: exact, name: v };
       let best = null;
-      for (const c of registry) if (c.prefix) for (const n of c.names)
+      for (const c of commands()) if (c.prefix) for (const n of c.names)
         if (v.startsWith(n + ' ') && (!best || n.length > best.name.length)) best = { c, name: n };
       return best;
     }
@@ -712,7 +733,7 @@
 
     function notFound(v) {
       const word = v.split(' ')[0];
-      const all = registry.filter(c => !c.hidden).flatMap(c => c.names);
+      const all = commands().filter(c => !c.hidden).flatMap(c => c.names);
       const near = all.map(n => [n, distance(word, n)]).sort((a, b) => a[1] - b[1])[0];
       return [tr('notfound.zsh', { cmd: esc(word) }),
         tr('notfound.did-you-mean', { cmd: `<span class="g">${esc(near && near[1] <= 2 ? near[0] : 'yes')}</span>` })];
@@ -723,7 +744,7 @@
       if (/\b(async|await)\b/.test(v)) return [`<span class="r">${tr('async.error')}</span> ${tr('async.banned')}`, `<span class="d">${tr('async.anyway')}</span>`];
       const hit = lookup(v), crew = state.people.includes(v);
       if (!hit || (crew && hit.c.crewFirst)) return crew ? profile(v) : notFound(v);  // a crew member's name shows their profile, but never hides a command without crewFirst
-      currentCmd = hit.c.names[0];
+      if (!hit.c.admin) currentCmd = hit.c.names[0];  // the crew sees what you run, but not these
       const rawLine = raw.trim().replace(/\s+/g, ' ');
       return hit.c.fn(v.slice(hit.name.length).trim(), { input: v, rawArgs: rawLine.slice(hit.name.length).trim() });
     }
@@ -741,7 +762,7 @@
         const res = await pending;
         if (Array.isArray(res)) res.forEach(l => print(l));
       } catch (err) {
-        print(`<span class="r">${tr('run.segfault')}</span> ${esc(err.message || err)}`);
+        print(err.nudge ? `<span class="y">${esc(err.message)}</span>` : `<span class="r">${tr('run.segfault')}</span> ${esc(err.message || err)}`);
       } finally {
         busy = false; asking = null; lastCmdEnd = Date.now(); cmd.disabled = false; cmd.focus();
       }
@@ -770,7 +791,7 @@
       else if (e.key === 'Tab') {
         const typed = cmd.value.trim().toLowerCase();
         // usage text stops at its first placeholder or alternative: 'npm install <pkg>', 'vim [file]', 'jira board | create'
-        const names = registry.filter(c => !c.hidden).map(c => (c.usage || c.names[0]).split(/ [<[|]/)[0]);
+        const names = commands().filter(c => !c.hidden).map(c => (c.usage || c.names[0]).split(/ [<[|]/)[0]);
         const match = typed && names.find(n => n.startsWith(typed) && n !== typed);
         if (match) { e.preventDefault(); cmd.value = match + (registry.find(c => c.names[0] === match)?.prefix ? ' ' : ''); }
       }
@@ -838,7 +859,7 @@
     add('help', () => {
       const lines = [];
       for (const g of groups) {
-        const list = registry.filter(c => c.group === g && c.help && !c.hidden);
+        const list = commands().filter(c => c.group === g && c.help && !c.hidden);
         if (!list.length) continue;
         lines.push('', `<span class="m">── ${esc(L10n.has('group.' + g) ? tr('group.' + g) : g)} ──</span>`);
         list.forEach(c => lines.push(`<span class="c">${esc((c.usage || c.names[0]).padEnd(24))}</span>${esc(c.help)}`));
@@ -909,6 +930,18 @@
         for (const p of crew) if (p !== state.me) applyState(await api('/api/poke', { who: state.me, to: p }));
       return [`<span class="d">${tr('summon.done')}</span>`];
     }, { group: G, help: tr('help.summon') });
+    // for admins only, see commands(). ADMINS in worker/index.js says who; serve.py has no real logins, so nobody has them there
+    add('mute', async args => {
+      const [to, min] = args.split(' ');
+      if (!NAME.test(to) || !['1', '5', '15'].includes(min)) return [`${tr('common.usage')} <span class="c">mute &lt;name&gt; &lt;1|5|15&gt;</span>`];
+      applyState(await api('/api/mute', { to, minutes: +min }));
+    }, { group: G, admin: true, prefix: true, usage: 'mute <name> <1|5|15>', help: tr('help.mute') });
+    add('remove', async args => {
+      if (!NAME.test(args)) return [`${tr('common.usage')} <span class="c">remove &lt;name&gt;</span>`];
+      const sure = (await ask(tr('remove.sure', { name: span('c', esc(args)), yes: span('g', 'yes') }))).trim().toLowerCase();
+      if (sure !== 'yes') return [span('d', tr('remove.cancelled'))];
+      applyState(await api('/api/remove', { to: args }));
+    }, { group: G, admin: true, prefix: true, usage: 'remove <name>', help: tr('help.remove') });
     add(['status', 'who'], () => {
       const names = [...new Set([...state.people, ...Object.keys(state.rsvp), ...Object.keys(state.presence)])];
       return names.map(p => {
