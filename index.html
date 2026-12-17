@@ -131,6 +131,7 @@
       <button type="button" data-cmd="bet">bet</button>
       <button type="button" data-cmd="schedule">schedule</button>
       <button type="button" data-cmd="summon">summon</button>
+      <button type="button" data-cmd="wall">wall</button>
       <button type="button" data-cmd="help">help</button>
     </nav>
   </main>
@@ -579,6 +580,9 @@
     // Polling (sync every POLL_MS) is only the fallback while the socket is down, and for serve.py, which has none.
     let ws = null, wsWho = null, wsRetry = 1000, wsFailed = 0, wsWorked = false, pollTimer = 0, sentPresence = '';
     const socketOpen = () => ws && ws.readyState === 1;
+    // command packs hear the socket's other messages: SB.listen('wall', fn) gets every { t: 'wall', ... }
+    const listeners = {};
+    const listen = (t, fn) => { (listeners[t] ||= []).push(fn); };
     function startPolling() { if (!pollTimer) pollTimer = setInterval(sync, POLL_MS); }
     function stopPolling() { clearInterval(pollTimer); pollTimer = 0; }
 
@@ -611,6 +615,7 @@
         let d;
         try { d = JSON.parse(e.data); } catch { return; }
         if (d.t === 'state') applyState(d);
+        else for (const fn of listeners[d.t] || []) fn(d);
       };
       s.onclose = () => {
         if (ws !== s) return;  // replaced on purpose by reconnectSocket
@@ -1159,6 +1164,8 @@
       add, print, esc, span, pick, sleep, step, progress, ask, shake,
       boostSmoke: n => { boost = n; },
       nextBreak,
+      api, ensureMe, listen,
+      live: socketOpen,  // false: the page polls, and so must a pack that wants news
       get breaks() { return BREAKS; },
       state, history: hist, reduce, win, cmd, boot
     };
@@ -1176,7 +1183,7 @@
   (async () => {
     await L10n.load('i18n/strings.csv');
     startApp();
-    for (const src of ['cmds/games.js', 'cmds/devops.js', 'cmds/fx.js', 'cmds/weather.js', 'cmds/pot.js', 'cmds/news.js'])
+    for (const src of ['cmds/games.js', 'cmds/devops.js', 'cmds/fx.js', 'cmds/weather.js', 'cmds/wall.js', 'cmds/pot.js', 'cmds/news.js'])
       await loadScript(src).catch(err => console.error('smoke-break:', err.message));  // a missing pack leaves the others working
     SB.boot();
   })();

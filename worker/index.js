@@ -24,6 +24,14 @@ const TOUCH_SECONDS = 3600;       // how often a session in use saves that it is
 const LINK_SECONDS = 600, LINK_TRIES = 5;
 const MAX_SOCKETS = 200, MAX_SOCKET_MSGS_PER_MIN = 60, MAX_SOCKET_MSG = 300;
 const LINK_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';  // no 0/O or 1/I/L
+// the balcony wall: one shared picture of WALL_W x WALL_H cells, each one hex digit, a colour of the page's palette (0: empty).
+// It is never wiped. Changing the size starts a new, empty wall, because the old cells would land in the wrong places.
+const WALL_W = 80, WALL_H = 45;
+// a batch of painted cells: 3 base-36 digits for the cell (row by row), then the colour
+const WALL_PAINT = /^(?:[0-9a-z]{3}[0-9a-f])+$/;
+// per IP, apart from the limit on chat and pokes: a page sends about 3 batches a second while someone draws,
+// and an office of several people drawing at once shares one IP
+const MAX_WALL_POSTS_PER_MIN = 600;
 
 const json = (status, payload) => new Response(JSON.stringify(payload), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
@@ -94,6 +102,8 @@ export class Smoke extends DurableObject {
     this.tz = env.TZ_NAME || 'UTC';
     this.presence = new Map();     // who -> check-in; transient on purpose
     this.recentPosts = new Map();  // ip -> POST times in the last minute
+    this.wallPosts = new Map();    // the same for the wall, which has its own limit
+    this.wall = null;              // { cells: [hex digit per cell], v }, read once and kept; v counts the batches painted
     // Every poll needs the same chat, crew and RSVPs, so they are read once and kept until something is written
     // (the free plan allows 5M rows read a day; uncached, a poll reads about 100). Lost when the object sleeps, which is fine.
     this.cached = null;            // { since, events, rsvp, people, bets }
@@ -112,6 +122,7 @@ export class Smoke extends DurableObject {
     // one short-lived code per name lets another device of the same person log in
     this.sql.exec('CREATE TABLE IF NOT EXISTS link_codes (name TEXT PRIMARY KEY, code TEXT NOT NULL, expires REAL NOT NULL, tries INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS mutes (name TEXT PRIMARY KEY, until REAL NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS wall (id INTEGER PRIMARY KEY, cells TEXT NOT NULL, v INTEGER NOT NULL)');
     // the pot of the next break: what each person has in it, and when it is drawn
     this.sql.exec('CREATE TABLE IF NOT EXISTS bets (name TEXT PRIMARY KEY, cigs INTEGER NOT NULL, draw_at REAL NOT NULL)');
     if (!this.sql.exec('SELECT 1 FROM users LIMIT 1').toArray().length)
@@ -242,14 +253,42 @@ export class Smoke extends DurableObject {
     return !before || before.typing !== next.typing || before.away !== next.away || before.doing !== next.doing;
   }
 
-  isRateLimited(ip) {
+  isRateLimited(ip, recent = this.recentPosts, max = MAX_POSTS_PER_MIN) {
     const now = Date.now() / 1000;
-    const times = (this.recentPosts.get(ip) || []).filter(t => now - t < 60);
-    const limited = times.length >= MAX_POSTS_PER_MIN;
-    this.recentPosts.delete(ip);
-    this.recentPosts.set(ip, limited ? times : [...times, now]);
-    if (this.recentPosts.size > MAX_PRESENCE) this.recentPosts.delete(this.recentPosts.keys().next().value);
+    const times = (recent.get(ip) || []).filter(t => now - t < 60);
+    const limited = times.length >= max;
+    recent.delete(ip);
+    recent.set(ip, limited ? times : [...times, now]);
+    if (recent.size > MAX_PRESENCE) recent.delete(recent.keys().next().value);
     return limited;
+  }
+
+  // ---------- the balcony wall ----------
+  wallState() {
+    if (!this.wall) {
+      const row = this.sql.exec('SELECT cells, v FROM wall WHERE id = 1').toArray()[0];
+      this.wall = row && row.cells.length === WALL_W * WALL_H
+        ? { cells: [...row.cells], v: row.v }
+        : { cells: Array(WALL_W * WALL_H).fill('0'), v: row ? row.v : 0 };  // v keeps counting, so open pages reload
+    }
+    return this.wall;
+  }
+
+  wallSnapshot() {
+    const { cells, v } = this.wallState();
+    return { w: WALL_W, h: WALL_H, v, cells: cells.join('') };
+  }
+
+  // paints a checked batch, saves the wall and sends the batch to every open page; returns the wall's new version
+  paint(cells) {
+    const wall = this.wallState();
+    for (let i = 0; i < cells.length; i += 4) wall.cells[parseInt(cells.slice(i, i + 3), 36)] = cells[i + 3];
+    wall.v++;
+    this.sql.exec('INSERT OR REPLACE INTO wall (id, cells, v) VALUES (1, ?, ?)', wall.cells.join(''), wall.v);
+    // only the batch: the whole state is about 3.6 KB, and pages without the wall open ignore it
+    const msg = JSON.stringify({ t: 'wall', v: wall.v, cells });
+    for (const ws of this.sockets()) try { ws.send(msg); } catch { }
+    return wall.v;
   }
 
   snapshot() {
@@ -382,9 +421,16 @@ export class Smoke extends DurableObject {
       this.sql.exec('INSERT OR REPLACE INTO link_codes (name, code, expires, tries) VALUES (?, ?, ?, 0)', who, code, Date.now() / 1000 + LINK_SECONDS);
       return json(200, { code, expires_in: LINK_SECONDS });
     }
-    if (path === '/api/say' || path === '/api/poke') {
+    if (path === '/api/say' || path === '/api/poke' || path === '/api/wall') {
       const left = (this.sql.exec('SELECT until FROM mutes WHERE name = ?', who).toArray()[0]?.until ?? 0) - Date.now() / 1000;
       if (left > 0) return json(403, { error: 'muted', seconds: Math.ceil(left) });
+    }
+    if (path === '/api/wall') {
+      const cells = typeof data.cells === 'string' ? data.cells : '';
+      if (!WALL_PAINT.test(cells)) return json(400, { error: 'bad paint' });
+      for (let i = 0; i < cells.length; i += 4)
+        if (parseInt(cells.slice(i, i + 3), 36) >= WALL_W * WALL_H) return json(400, { error: 'bad paint' });
+      return json(200, { v: this.paint(cells) });
     }
     if (path === '/api/rsvp') {
       if (data.answer !== 'yes' && data.answer !== 'no') return json(400, { error: 'answer must be yes or no' });
@@ -420,6 +466,7 @@ export class Smoke extends DurableObject {
         if (request.headers.get('Upgrade') !== 'websocket') return json(426, { error: 'websocket only' });
         return this.openSocket(this.sessionName(tokenHash));  // the name is fixed for the socket's life; the page reconnects after login
       }
+      if (url.pathname === '/api/wall') return json(200, this.wallSnapshot());  // guests may look
       if (url.pathname !== '/api/state') return json(404, { error: 'not found' });
       if (this.checkIn(this.sessionName(tokenHash), url.searchParams)) this.broadcast();
       return json(200, this.snapshot());
@@ -430,7 +477,9 @@ export class Smoke extends DurableObject {
     let data;
     try { data = body ? JSON.parse(body) : {}; } catch { return json(400, { error: 'bad json' }); }
     if (!data || typeof data !== 'object' || Array.isArray(data)) return json(400, { error: 'bad json' });
-    if (this.isRateLimited(request.headers.get('CF-Connecting-IP') || 'unknown')) return json(429, { error: 'slow down' });
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const limited = url.pathname === '/api/wall' ? this.isRateLimited(ip, this.wallPosts, MAX_WALL_POSTS_PER_MIN) : this.isRateLimited(ip);
+    if (limited) return json(429, { error: 'slow down' });
     if (url.pathname === '/api/login') {
       const res = await this.login(data, token, tokenHash);
       if (res.ok) this.broadcast();  // a new name may have joined the crew
@@ -456,7 +505,7 @@ export class Smoke extends DurableObject {
       return json(200, { pin: true });
     }
     const res = this.apply(url.pathname, who, data);
-    if (res.ok && url.pathname !== '/api/link') this.broadcast();
+    if (res.ok && url.pathname !== '/api/link' && url.pathname !== '/api/wall') this.broadcast();  // paint sends its own
     return res;
   }
 }
