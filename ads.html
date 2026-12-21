@@ -109,7 +109,7 @@
     $('back').href = '/' + location.hash;
 
     // the wallet comes from the terminal's session cookie: log in there first. Money is in cents, like on the server
-    let me = '', wallet = null, rich = [], adSecs = 15, adPay = 1000, playing = false, autoplay = false;
+    let me = '', wallet = null, rich = [], last = 0, adSecs = 15, adPay = 1000, playing = false, autoplay = false;
     const fmt = cents => (cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
     async function api(path, body) {
@@ -129,6 +129,7 @@
       wallet = s.me;
       me = s.me ? s.me.name : '';
       rich = s.rich || [];
+      last = s.last || 0;  // what one SMK is worth: the market's last trade
       adSecs = s.ad.seconds;
       adPay = s.ad.pay;
       $('watch').textContent = `▶ watch ad (+${fmt(adPay)} 💵)`;
@@ -136,10 +137,12 @@
     }
 
     function render() {
-      const mine = wallet ? wallet.money : 0;
+      // like `wallet` on the terminal: money and SMK held by open orders are still yours
+      const mine = wallet ? wallet.money + wallet.held.money : 0, smk = wallet ? wallet.smk + wallet.held.smk : 0;
+      const held = wallet && (wallet.held.money || wallet.held.smk) ? ` (${wallet.held.money ? fmt(wallet.held.money) + ' 💵' : ''}${wallet.held.money && wallet.held.smk ? ' + ' : ''}${wallet.held.smk ? (wallet.held.smk / 1000).toFixed(3) + ' SMK' : ''} in orders)` : '';
       $('who').innerHTML = me ? `wallet of <span class="c">${esc(me)}</span>` : `<span class="o">not logged in: <a href="/${esc(location.hash)}">log in on the terminal</a></span>`;
       $('balance').textContent = `${fmt(mine)} 💵`;
-      $('usd').textContent = `${wallet ? `+ ${(wallet.smk / 1000).toFixed(3)} SMK · ` : ''}${pick(['exchange rate: see market', 'market cap: vibes', 'backed by: one lighter', 'audited by: Dan (trust me)'])}`;
+      $('usd').textContent = `${wallet ? `+ ${(smk / 1000).toFixed(3)} SMK ≈ ${fmt(Math.floor(smk * last / 1000))} 💵${held} · ` : ''}${pick(['exchange rate: see market', 'market cap: vibes', 'backed by: one lighter', 'audited by: Dan (trust me)'])}`;
       const rows = rich.map(x => [x.name, x.worth]);
       $('board').innerHTML = rows.length
         ? rows.map(([n, c], i) => `<tr class="${n === me ? 'me' : ''}"><td>${['🥇', '🥈', '🥉'][i] || '  '} ${esc(n)}</td><td>${fmt(c)} 💵</td></tr>`).join('')
@@ -217,7 +220,7 @@
         await api('/api/ads/watched', {});
         apply(await api('/api/market'));
         log(`<span class="g">+${fmt(adPay)} 💵 deposited.</span> <span class="d">${esc(pick(['the economy thanks you.', 'Victor is jealous.', 'that is 10 more than Dan has.', 'withdrawals open at 11:00 (year not specified).', 'you are now technically an investor.']))}</span>`);
-        $('screen').innerHTML = `<div><div class="brand">💰 +${fmt(adPay)} 💵</div><div class="tag">balance: ${fmt(wallet ? wallet.money : 0)} 💵</div></div>`;
+        $('screen').innerHTML = `<div><div class="brand">💰 +${fmt(adPay)} 💵</div><div class="tag">balance: ${fmt(wallet ? wallet.money + wallet.held.money : 0)} 💵</div></div>`;
       } catch (err) {
         log(`<span class="r">✗ ${esc(err.message === 'watch the whole ad' ? 'payout refused: watch the whole ad (one per ' + adSecs + 's)' : err.message === 'faucet dry' ? 'payout refused: today\'s payouts are all gone. back tomorrow' : err.message === 'slow down' ? 'slow down, capitalist' : err.message === 'login first' ? 'logged out: log in on the terminal' : err.message)}</span>`);
         autoplay = false; renderAuto();

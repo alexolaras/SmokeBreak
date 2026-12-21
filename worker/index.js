@@ -102,6 +102,9 @@ function safeEqual(a, b) {
   return diff === 0;
 }
 
+// what a cigarette business row has earned since it last paid out, in whole cents
+const earned = (b, now) => Math.floor(b.invested * BUSINESS_RATE * Math.max(0, now - b.paid_at) / 86400);
+
 export default {
   async fetch(request, env) {
     const key = env.SMOKE_KEY || '';
@@ -543,7 +546,7 @@ export class Smoke extends DurableObject {
   businessOf(who, now) {
     const b = this.sql.exec('SELECT invested, paid_at FROM business WHERE name = ?', who).toArray()[0];
     if (!b) return { invested: 0, paid_at: now, pending: 0 };
-    return { ...b, pending: Math.floor(b.invested * BUSINESS_RATE * Math.max(0, now - b.paid_at) / 86400) };
+    return { ...b, pending: earned(b, now) };
   }
 
   // pays out what the business has earned in whole cents; the fraction of a cent keeps counting
@@ -620,16 +623,20 @@ export class Smoke extends DurableObject {
       const h = held[o.name] ??= { money: 0, smk: 0 };
       if (o.side === 'buy') h.money += o.escrow; else h.smk += o.qty;
     }
+    // a cigarette business counts at what went into it, plus what it has earned and not paid out yet
+    const biz = {};
+    for (const b of this.sql.exec('SELECT name, invested, paid_at FROM business'))
+      biz[b.name] = b.invested + earned(b, now);
     const rich = this.sql.exec('SELECT name, money, smk FROM wallets').toArray().map(w => {
-      const money = w.money + (held[w.name]?.money ?? 0), smk = w.smk + (held[w.name]?.smk ?? 0);
-      return { name: w.name, money, smk, worth: money + M.costDown(last, smk) };
+      const money = w.money + (held[w.name]?.money ?? 0), smk = w.smk + (held[w.name]?.smk ?? 0), business = biz[w.name] ?? 0;
+      return { name: w.name, money, smk, business, worth: money + M.costDown(last, smk) + business };
     }).sort((a, b) => b.worth - a.worth || (a.name < b.name ? -1 : 1)).slice(0, 10);
     let me = null;
     if (who) {
       const w = this.wallet(who), b = this.businessOf(who, now);
       me = {
         name: who, money: w.money, smk: w.smk, held: held[who] ?? { money: 0, smk: 0 },
-        payday: w.payday !== this.localDay(now * 1000),
+        payday: w.payday !== this.localDay(now * 1000) && this.faucetLeft(this.localDay(now * 1000)) >= PAYDAY,
         business: { invested: b.invested, pending: b.pending },
         orders: this.sql.exec('SELECT id, side, price, qty, at FROM orders WHERE name = ? ORDER BY id', who).toArray(),
         trades: this.sql.exec('SELECT id, at, price, qty, side, buyer, seller FROM trades WHERE buyer = ? OR seller = ? ORDER BY id DESC LIMIT 20', who, who).toArray(),

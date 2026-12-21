@@ -455,7 +455,8 @@
     // a gift's value is "<to> <money|smk> <amount>", the amount in cents or thousandths of a SMK
     function giftText(e, who, name) {
       const [to, cur, n] = e.value.split(' ');
-      const what = cur === 'smk' ? `${(n / 1000).toFixed(3)} SMK` : `${(n / 100).toFixed(2)} ${tr('market.money-unit')}`;
+      const num = (x, places) => x.toLocaleString('en-US', { minimumFractionDigits: places, maximumFractionDigits: places });  // like cmds/market.js
+      const what = cur === 'smk' ? `${num(n / 1000, 3)} SMK` : `${num(n / 100, 2)} ${tr('market.money-unit')}`;
       return tr('event.gave', { who, target: name(to), what });
     }
 
