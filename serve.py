@@ -30,7 +30,7 @@ DOING = re.compile(r'^[a-z0-9-]{1,16}$')
 MAX_PRESENCE = 200
 MAX_BET = 20  # cigarettes per person and pot: one pack
 MAX_POSTS_PER_MIN = 20  # per client IP; summon sends one poke per crew member
-FIRST_CREW = ('victor', 'dan')  # who the crew starts with; grisha is left out on purpose
+FIRST_CREW = ('victor', 'dan', 'vlad')  # who the crew starts with; grisha is left out on purpose
 MAX_CREW = 50  # the page lists the oldest users, so names added later by a spammer can't push the crew out
 KEEP = timedelta(days=7)  # the page shows the last 50 events and today's RSVPs, so older rows are never read
 KEY = os.environ.get('SMOKE_KEY', '')  # empty: anyone with the link can use the API

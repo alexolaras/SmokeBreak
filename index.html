@@ -242,7 +242,7 @@
     L10n.apply();
 
     // people: the crew from the server's users table; this default only lasts until the first snapshot (or for good offline)
-    const state = { me: stored('sb-me'), going: false, online: false, rsvp: {}, presence: {}, events: [], people: ['victor', 'dan'], pot: { draw_at: 0, bets: {} } };
+    const state = { me: stored('sb-me'), going: false, online: false, rsvp: {}, presence: {}, events: [], people: ['victor', 'dan', 'vlad'], pot: { draw_at: 0, bets: {} } };
     const psHtml = () => `${esc(state.me || tr('common.guest'))}@office <b>~/smoke-break</b> ❯`;
     const promptLine = () => `<span class="ps">${psHtml()}</span> `;
 
@@ -449,6 +449,14 @@
         if (mine && e.kind === 'remove') setMe('');  // the server has already logged this name out
       } else if (e.kind === 'bet') print(`${time} 🎲 ${e.value === '0' ? tr('event.bet-back', { who }) : tr('event.bet', { who, n: span('y', e.value) })}`);
       else if (e.kind === 'draw') printDraw(e);
+      else if (e.kind === 'give') print(`${time} 🎁 ${giftText(e, who, target => `<span class="${target === state.me ? 'o' : 'c'}">${esc(target)}</span>`)}`);
+    }
+
+    // a gift's value is "<to> <money|smk> <amount>", the amount in cents or thousandths of a SMK
+    function giftText(e, who, name) {
+      const [to, cur, n] = e.value.split(' ');
+      const what = cur === 'smk' ? `${(n / 1000).toFixed(3)} SMK` : `${(n / 100).toFixed(2)} ${tr('market.money-unit')}`;
+      return tr('event.gave', { who, target: name(to), what });
     }
 
     // ---------- the pot: cigarettes bet on the next break (`bet`); the server draws the winner, cmds/pot.js animates it ----------
@@ -517,6 +525,7 @@
       if (e.kind === 'poke') return tr('event.poked', { who: e.who, target: e.value === state.me ? tr('common.you') : e.value });
       if (e.kind === 'mute') { const [target, min] = e.value.split(' '); return tr('event.muted', { who: e.who, target, min }); }
       if (e.kind === 'remove') return tr('event.removed', { who: e.who, target: e.value });
+      if (e.kind === 'give') return giftText(e, e.who, to => to === state.me ? tr('common.you') : to);
       if (e.kind === 'bet') return e.value === '0' ? tr('event.bet-back', { who: e.who }) : tr('event.bet', { who: e.who, n: e.value });
       if (e.kind === 'draw') {
         const bets = JSON.parse(e.value);  // who won stays a secret until they look at the page
@@ -1183,7 +1192,7 @@
   (async () => {
     await L10n.load('i18n/strings.csv');
     startApp();
-    for (const src of ['cmds/games.js', 'cmds/devops.js', 'cmds/fx.js', 'cmds/weather.js', 'cmds/wall.js', 'cmds/pot.js', 'cmds/news.js'])
+    for (const src of ['cmds/games.js', 'cmds/devops.js', 'cmds/fx.js', 'cmds/weather.js', 'cmds/wall.js', 'cmds/pot.js', 'cmds/news.js', 'cmds/market.js'])
       await loadScript(src).catch(err => console.error('smoke-break:', err.message));  // a missing pack leaves the others working
     SB.boot();
   })();
