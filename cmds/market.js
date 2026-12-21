@@ -239,10 +239,15 @@
     ];
   }
 
+  // everything someone has, in money: the wallet, what their orders hold, SMK at `price` and the cigarette business
+  // (what went in, plus what it earned and wasn't collected). The server counts `rich` the same way
+  const worthOf = (me, price) => me.money + me.held.money + Math.floor((me.smk + me.held.smk) * price / 1000)
+    + me.business.invested + me.business.pending;
+
   function youLine(live) {
     const me = view.me;
     if (!me) return needLogin[0];
-    const smkAll = me.smk + me.held.smk, worth = me.money + me.held.money + Math.floor(smkAll * live / 1000);
+    const worth = worthOf(me, live);
     const parts = [`${span('c', esc(me.name))}: ${money(me.money)}`, `${smk(me.smk)} ${span('d', `≈ ${fmtMoney(Math.floor(me.smk * live / 1000))}`)}`];
     if (me.orders.length) parts.push(tr('market.in-orders', { n: me.orders.length }));
     parts.push(tr('market.worth', { worth: span('y', fmtMoney(worth)) }));
@@ -348,7 +353,7 @@
     if (amount === 'all' && side === 'sell') body.qty = me.smk;
     else if (amount === 'all' || amount.startsWith('$') || amount.endsWith('$')) {
       const cents = amount === 'all' ? me.money : parseMoney(amount);
-      if (!cents) return usage(syntax);
+      if (!cents) return amount === 'all' ? [span('y', tr('market.no-money'))] : usage(syntax);
       if (body.price) body.qty = Math.floor(cents * 1000 / body.price);  // as much as that buys at the limit
       else body.spend = cents;
     } else body.qty = parseSmk(amount);
@@ -375,7 +380,7 @@
   const opts = (help, usageText) => ({ group, help, usage: usageText, prefix: !!usageText });
 
   SB.add(['market', 'mkt', 'chart'], args => market(args), opts(tr('help.market'), 'market [1m|5m|15m|30m|1h|4h|1d]'));
-  SB.add('buy', args => order('buy', args), opts(tr('help.buy'), 'buy <smk> [@ <price>]'));
+  SB.add('buy', args => order('buy', args), opts(tr('help.buy'), 'buy <smk|$money|all> [@ <price>]'));
   SB.add('sell', args => order('sell', args), opts(tr('help.sell'), 'sell <smk|all> [@ <price>]'));
 
   SB.add('orders', async () => {
@@ -410,7 +415,7 @@
       `🪙 ${smk(me.smk)}${me.held.smk ? span('d', ` + ${fmtSmk(me.held.smk)} ${tr('wallet.held')}`) : ''} ${span('d', `≈ ${fmtMoney(Math.floor((me.smk + me.held.smk) * live / 1000))} @ ${fmtPrice(live)}`)}`,
     ];
     if (b.invested) lines.push(`🏭 ${tr('wallet.business', { invested: fmtMoney(b.invested), pending: span('y', fmtMoney(b.pending)) })}`);
-    lines.push(tr('market.worth', { worth: span('y', fmtMoney(me.money + me.held.money + Math.floor((me.smk + me.held.smk) * live / 1000))) }));
+    lines.push(tr('market.worth', { worth: span('y', fmtMoney(worthOf(me, live))) }));
     if (me.payday) lines.push(span('g', tr('wallet.payday-ready', { cmd: span('c', 'payday') })));
     return lines;
   }, opts(tr('help.wallet')));
@@ -435,7 +440,7 @@
     const me = await mine();
     if (!me) return needLogin;
     const n = args === 'all' ? me.money : parseMoney(args);
-    if (!n) return usage('invest <money|all>');
+    if (!n) return args === 'all' ? [span('y', tr('market.no-money'))] : usage('invest <money|all>');
     const r = await post('/api/invest', { amount: n });
     const b = view.me.business;
     return [
@@ -467,7 +472,7 @@
     if (!view.rich.length) return [span('d', tr('rich.nobody'))];
     const w = Math.max(...view.rich.map(x => x.name.length));
     return [span('m', `── ${tr('rich.title', { price: fmtPrice(view.last) })} ──`), ...view.rich.map((x, i) =>
-      `${['🥇', '🥈', '🥉'][i] || '  '} ${span(x.name === SB.state.me ? 'o' : 'c', esc(x.name.padEnd(w)))}  ${span('y', fmtMoney(x.worth).padStart(14))}  ${span('d', `${fmtMoney(x.money)} + ${fmtSmk(x.smk)} SMK`)}`)];
+      `${['🥇', '🥈', '🥉'][i] || '  '} ${span(x.name === SB.state.me ? 'o' : 'c', esc(x.name.padEnd(w)))}  ${span('y', fmtMoney(x.worth).padStart(14))}  ${span('d', `${fmtMoney(x.money)} + ${fmtSmk(x.smk)} SMK${x.business ? ` + ${fmtMoney(x.business)} 🏭` : ''}`)}`)];
   }, opts(tr('help.rich')));
 
   SB.add('ads', () => {

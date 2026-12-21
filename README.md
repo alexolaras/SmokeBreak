@@ -20,8 +20,8 @@ break ends, the list starts fresh.
   passes money or SMK on, `invest` puts money into a cigarette business that pays 10% of it a day (`collect`), and `ads`
   pays 10 money per ad watched to the end. Payday and ads share one budget of 2,000 a day for the whole crew, so
   throwaway names can't print money
-- **SMK market**: `market [1h|6h|1d|1w]` draws live candles, the book and the tape. `buy` / `sell` trade SMK at the market
-  or with a limit (`buy 2 @ 95`), `orders`, `cancel`, `trades`, `wallet` and `rich`. The price is a formula of the time
+- **SMK market**: `market [1m|5m|15m|30m|1h|4h|1d]` draws live candles, the book and the tape. `buy` / `sell` trade SMK at the market
+  or with a limit (`buy 2 @ 95`), `orders`, `cancel`, `trades`, `wallet` and `rich` (worth counts money, SMK at the last trade, open orders and the cigarette business). The price is a formula of the time
   (`cmds/market-engine.js`): very volatile, with news jumps, and pushed by big trades. So any moment of its history can
   be worked out again, and the page draws the chart itself. Bots always quote around it; the crew's resting orders fill
   first. The worker only: `serve.py` has no economy

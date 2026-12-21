@@ -102,6 +102,7 @@ assert.equal(spent, 2000, "today's two ads (the paydays were on earlier days)");
 assert.equal((await dan.view()).faucet.left, 200000 - spent);
 db.prepare('UPDATE faucet SET paid = ? WHERE day = ?').run(200000 - 5000, day);  // as if lots of names had been paid today
 assert.equal((await dan.call('/api/payday', {})).error, 'faucet dry', 'payday is more than is left');
+assert.equal((await dan.me()).payday, false, "payday isn't offered when the budget can't pay it");
 now += 15000;
 assert.equal((await dan.call('/api/ads/watched', {})).paid, 1000, 'an ad still fits');
 assert.equal((await dan.view()).faucet.left, 4000);
@@ -215,11 +216,13 @@ assert.equal(me.orders.length, 0, 'filled');
 assert.equal(me.smk, smkBefore - 500);
 assert.deepEqual(me.trades[0], { id: me.trades[0].id, at: hit.t, price: hit.level, qty: 500, side: 'buy', buyer: '', seller: 'alex' });
 
-// ---------- the richest: money, held money and SMK at the price ----------
+// ---------- the richest: money, held money, SMK at the price and the cigarette business ----------
 v = await guest.view();
 assert.deepEqual(v.rich.map(x => x.name).sort(), ['alex', 'dan', 'eve', 'poc']);
 assert.equal(v.last, M.lastPrice(v.seed, v.pushes, v.now, v.tape).price, 'SMK are worth the last trade');
-for (const x of v.rich) assert.equal(x.worth, x.money + M.costDown(v.last, x.smk));
+for (const x of v.rich) assert.equal(x.worth, x.money + M.costDown(v.last, x.smk) + x.business);
+const eveBiz = (await eve.me()).business;
+assert.equal(v.rich.find(x => x.name === 'eve').business, eveBiz.invested + eveBiz.pending, 'what went into the business counts');
 assert.ok(v.rich[0].worth >= v.rich[1].worth && v.rich[1].worth >= v.rich[2].worth);
 
 // ---------- nothing created or lost but what the bots took and gave ----------
