@@ -16,6 +16,14 @@ break ends, the list starts fresh.
 - **Logins**: `login <name>` with a 4-digit PIN, `link` for a one-time code to log in on another device, and a session
   cookie that lasts up to 400 days
 - **Admins**: `mute <name> <1|5|15>` and `remove <name>`, for the names in `ADMINS`
+- **Smoke economy**: everyone gets a wallet with 1,000 money. `payday` pays 100 a day, `give <name> <amount> [money|smk]`
+  passes money or SMK on, `invest` puts money into a cigarette business that pays 10% of it a day (`collect`), and `ads`
+  pays 10 money per ad watched to the end
+- **SMK market**: `market [1h|6h|1d|1w]` draws live candles, the book and the tape. `buy` / `sell` trade SMK at the market
+  or with a limit (`buy 2 @ 95`), `orders`, `cancel`, `trades`, `wallet` and `rich`. The price is a formula of the time
+  (`cmds/market-engine.js`): very volatile, with news jumps, and pushed by big trades. So any moment of its history can
+  be worked out again, and the page draws the chart itself. Bots always quote around it; the crew's resting orders fill
+  first. The worker only: `serve.py` has no economy
 - **Balcony wall**: `wall` turns the whole terminal into one drawing board the crew shares live. Nothing wipes it:
   what you paint stays until someone paints over it
 - **Notifications**: `notify` turns on browser notifications for pokes, chat and breaks
@@ -29,11 +37,13 @@ Type `help` on the page for the full list. Some commands are hidden on purpose.
 | Path | What it is |
 | --- | --- |
 | `index.html` | The whole page: styles, the terminal, the core commands and the client for the API |
-| `cmds/*.js` | Command packs loaded after the page: `games`, `devops`, `fx`, `weather`, `wall`, `pot`, `news` |
+| `cmds/*.js` | Command packs loaded after the page: `games`, `devops`, `fx`, `weather`, `wall`, `pot`, `news`, `market` |
+| `cmds/market-engine.js` | The SMK price formula, the bots' ladder and the candles, shared by the worker and the page |
+| `ads.html` | The ad network: watch an ad, get 10 money |
 | `i18n/strings.csv` | Every string the page shows, one column per language |
 | `i18n/sync-csv.mjs` | Checks the strings file against the code and refreshes its `file` and `line` columns |
 | `worker/index.js` | The API on Cloudflare Workers: one Durable Object (`Smoke`) with SQLite storage |
-| `worker/*.test.mjs` | Tests for logins, admin actions, live updates, the wall and the pot |
+| `worker/*.test.mjs` | Tests for logins, admin actions, live updates, the wall, the pot and the market |
 | `serve.py` | A small local server with the same core API, stored in `smoke.db` |
 | `wrangler.jsonc` | Cloudflare Workers configuration |
 | `.assetsignore` | Keeps everything but the page, the command packs and the strings out of the deployed assets |
@@ -77,6 +87,7 @@ node worker/login.test.mjs
 node worker/live.test.mjs
 node worker/wall.test.mjs
 node worker/pot.test.mjs
+node worker/market.test.mjs
 python3 -m py_compile serve.py
 node i18n/sync-csv.mjs
 npx -y wrangler@4.31.0 deploy --dry-run --outdir dist

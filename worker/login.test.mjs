@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 const source = readFileSync(new URL('./index.js', import.meta.url), 'utf8')
-  .replace("import { DurableObject } from 'cloudflare:workers';", 'class DurableObject {}');
+  .replace("import { DurableObject } from 'cloudflare:workers';", 'class DurableObject {}')
+  .replace("'../cmds/market-engine.js'", JSON.stringify(new URL('../cmds/market-engine.js', import.meta.url).href));  // a data: module can't import a relative path
 const { Smoke } = await import('data:text/javascript,' + encodeURIComponent(source));
 
 const HOUR = 3600 * 1000, DAY = 24 * HOUR;
