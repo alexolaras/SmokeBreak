@@ -41,7 +41,10 @@ const BUSINESS_RATE = 0.10;     // a cigarette business pays this share of what 
 const MAX_AMOUNT = 1e12;        // any amount in a request, in cents or thousandths of SMK
 const MAX_PRICE = 1e9;          // a limit price, in cents
 const MAX_ORDERS = 20;          // resting orders per person
-const MARKET_HISTORY = 7 * 24 * 3600;  // the trades' pushes the page gets: enough for the 1w chart
+const MARKET_HISTORY = 7 * 24 * 3600;  // the trades' pushes the page gets
+// how far settling resting orders saves where it got to (a restart checks this much again), and the most price ticks one
+// settle looks at: a longer stretch since the last check is looked at more coarsely, so no request replays months
+const SETTLE_SAVE_SECONDS = 60, MAX_SETTLE_TICKS = 100000;
 const ECONOMY = ['/api/order', '/api/cancel', '/api/give', '/api/payday', '/api/invest', '/api/collect', '/api/ads/watched'];
 
 const json = (status, payload) => new Response(JSON.stringify(payload), {
@@ -149,10 +152,12 @@ export class Smoke extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS trades (id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL, price INTEGER NOT NULL,
       qty INTEGER NOT NULL, side TEXT NOT NULL, buyer TEXT NOT NULL, seller TEXT NOT NULL, push REAL NOT NULL)`);
     this.sql.exec('CREATE INDEX IF NOT EXISTS trades_at ON trades (at)');
-    this.sql.exec('CREATE TABLE IF NOT EXISTS market (id INTEGER PRIMARY KEY, seed INTEGER NOT NULL)');
-    this.seed = null;      // the market's noise seed, read once
+    // the market's noise seed, and up to when resting orders have been checked against the price
+    this.sql.exec('CREATE TABLE IF NOT EXISTS market (id INTEGER PRIMARY KEY, seed INTEGER NOT NULL, settled_at REAL NOT NULL DEFAULT 0)');
+    try { this.sql.exec('ALTER TABLE market ADD COLUMN settled_at REAL NOT NULL DEFAULT 0'); } catch { }  // a market from before the column
+    this.seed = null;      // the market row, read once with the seed
     this.pushes = null;    // [[at, push], ...] of the last MARKET_HISTORY, read once and kept until a trade pushes
-    this.settledAt = 0;    // resting orders have been checked against the price up to here (0: since they were placed)
+    this.settledAt = 0;    // as saved in the market row, or newer; settledSaved is what the row has
     if (!this.sql.exec('SELECT 1 FROM users LIMIT 1').toArray().length)
       for (const name of FIRST_CREW) this.sql.exec('INSERT INTO users (name, created_at) VALUES (?, ?)', name, Date.now() / 1000);
     this.sql.exec('DELETE FROM events WHERE at < ?', Date.now() / 1000 - KEEP_SECONDS);
@@ -379,9 +384,10 @@ export class Smoke extends DurableObject {
 
   marketSeed() {
     if (this.seed === null) {
-      const row = this.sql.exec('SELECT seed FROM market WHERE id = 1').toArray()[0];
+      const row = this.sql.exec('SELECT seed, settled_at FROM market WHERE id = 1').toArray()[0];
       this.seed = row ? row.seed : crypto.getRandomValues(new Int32Array(1))[0];
-      if (!row) this.sql.exec('INSERT INTO market (id, seed) VALUES (1, ?)', this.seed);
+      this.settledAt = this.settledSaved = row ? row.settled_at : 0;
+      if (!row) this.sql.exec('INSERT INTO market (id, seed, settled_at) VALUES (1, ?, 0)', this.seed);
     }
     return this.seed;
   }
@@ -418,22 +424,33 @@ export class Smoke extends DurableObject {
   }
 
   // The bots fill a resting order once the price has crossed it: a buy when they sell at or under its price, a sell when
-  // they buy at or over it. Checked lazily, tick by tick since the last check, whenever someone looks or trades.
+  // they buy at or over it. Checked lazily, tick by tick since the last check, whenever someone looks or trades. Where
+  // it got to is saved (at most every SETTLE_SAVE_SECONDS), so a restart goes on from there instead of from the oldest
+  // order; a stretch of more than MAX_SETTLE_TICKS ticks is looked at in coarser steps.
   settle(now) {
+    const seed = this.marketSeed();
     const open = this.sql.exec('SELECT id, name, side, price, qty, escrow, at FROM orders ORDER BY id').toArray();
     if (open.length) {
+      const from = Math.max(this.settledAt, Math.min(...open.map(o => o.at)));
       const up = Math.exp(M.HALF_SPREAD), down = Math.exp(-M.HALF_SPREAD);
+      // the cached pushes start MARKET_HISTORY ago; a walk from further back needs the ones from its own time
+      const pushes = from - M.IMPACT_MEMORY >= Date.now() / 1000 - MARKET_HISTORY - M.IMPACT_MEMORY ? this.marketPushes()
+        : this.sql.exec('SELECT at, push FROM trades WHERE push != 0 AND at > ? ORDER BY at, id', from - M.IMPACT_MEMORY).toArray().map(r => [r.at, r.push]);
       let left = open;
-      M.walk(this.marketSeed(), this.marketPushes(), Math.max(this.settledAt, Math.min(...open.map(o => o.at))), now, (t, p) => {
+      M.walk(seed, pushes, from, now, (t, p) => {
         left = left.filter(o => {
           if (o.at > t || (o.side === 'buy' ? p * up > o.price : p * down < o.price)) return true;
           this.fillResting(o, o.qty, t, '');
           return false;
         });
         return left.length > 0;
-      });
+      }, Math.ceil((now - from) / M.TICK / MAX_SETTLE_TICKS));
+      if (now - this.settledSaved >= SETTLE_SAVE_SECONDS) {
+        this.sql.exec('UPDATE market SET settled_at = ? WHERE id = 1', now);
+        this.settledSaved = now;
+      }
     }
-    this.settledAt = now;
+    this.settledAt = now;  // with no orders open there is nothing to check: a new order starts from when it was placed
   }
 
   // A taker's order: { side, qty } at the market, { side, qty, price } with a limit (what doesn't fill rests in the book),
@@ -528,7 +545,9 @@ export class Smoke extends DurableObject {
     if (path === '/api/order') return this.placeOrder(who, data);
     if (path === '/api/cancel') return this.cancel(who, data);
     const w = this.wallet(who);
-    if (path === '/api/give') {
+    if (path === '/api/give') {  // a gift shows in the chat, so a mute stops it like it stops say and poke
+      const muted = this.mutedFor(who);
+      if (muted) return muted;
       const to = String(data.to ?? '').toLowerCase(), smk = data.currency === 'smk';
       if ((!smk && data.currency !== 'money') || badAmount) return json(400, { error: 'bad amount' });
       if (to === who) return json(400, { error: 'that is you' });
@@ -550,8 +569,9 @@ export class Smoke extends DurableObject {
       if (amount > w.money) return json(409, { error: 'not enough money' });
       const paid = this.collect(who, now);  // what it earned so far at the old size
       this.move(who, -amount, 0);
+      // the clock starts again at the new size: what the old size earned under a cent is lost, not paid at the new one
       this.sql.exec(`INSERT INTO business (name, invested, paid_at) VALUES (?, ?, ?)
-        ON CONFLICT (name) DO UPDATE SET invested = invested + excluded.invested`, who, amount, now);
+        ON CONFLICT (name) DO UPDATE SET invested = invested + excluded.invested, paid_at = excluded.paid_at`, who, amount, now);
       return json(200, { invested: amount, paid });
     }
     if (path === '/api/collect') return json(200, { paid: this.collect(who, now) });
@@ -569,7 +589,7 @@ export class Smoke extends DurableObject {
     this.settle(now);
     const price = this.price(now), pushes = this.marketPushes();
     const tape = this.sql.exec('SELECT id, at, price, qty, side, buyer, seller FROM trades ORDER BY id DESC LIMIT 20').toArray();
-    const last = M.lastPrice(this.marketSeed(), pushes, now, tape).price;
+    const last = M.lastPrice(this.marketSeed(), pushes, now, tape.toReversed()).price;  // lastPrice wants the oldest first
     const book = side => this.sql.exec(`SELECT price, SUM(qty) AS qty, COUNT(*) AS n FROM orders WHERE side = ?
       GROUP BY price ORDER BY price ${side === 'buy' ? 'DESC' : 'ASC'} LIMIT 10`, side).toArray();
     const held = {};
@@ -666,6 +686,12 @@ export class Smoke extends DurableObject {
     return withCookie(json(200, { ...this.snapshot(), pin: !claimed || !!saved, admin }), cookie(fresh, SESSION_SECONDS));
   }
 
+  // the refusal for someone muted right now, or null
+  mutedFor(who) {
+    const left = (this.sql.exec('SELECT until FROM mutes WHERE name = ?', who).toArray()[0]?.until ?? 0) - Date.now() / 1000;
+    return left > 0 ? json(403, { error: 'muted', seconds: Math.ceil(left) }) : null;
+  }
+
   // what admins can do to others; returns the error, or null when it worked
   moderate(path, who, data) {
     if (!ADMINS.includes(who)) return json(403, { error: 'admins only' });
@@ -679,6 +705,7 @@ export class Smoke extends DurableObject {
       return null;
     }
     // the chat keeps what they said, and a mute outlives the removal, so coming back doesn't end it
+    // their wallet goes with them, and so does what their open orders held: it is part of the wallet, not given back
     for (const table of ['users', 'pins', 'sessions', 'link_codes', 'seen', 'bets', 'wallets', 'business', 'orders'])
       this.sql.exec(`DELETE FROM ${table} WHERE name = ?`, to);
     this.sql.exec("DELETE FROM events WHERE who = ? AND kind = 'rsvp'", to);
@@ -701,8 +728,8 @@ export class Smoke extends DurableObject {
       return json(200, { code, expires_in: LINK_SECONDS });
     }
     if (path === '/api/say' || path === '/api/poke' || path === '/api/wall') {
-      const left = (this.sql.exec('SELECT until FROM mutes WHERE name = ?', who).toArray()[0]?.until ?? 0) - Date.now() / 1000;
-      if (left > 0) return json(403, { error: 'muted', seconds: Math.ceil(left) });
+      const muted = this.mutedFor(who);
+      if (muted) return muted;
     }
     if (path === '/api/wall') {
       const cells = typeof data.cells === 'string' ? data.cells : '';

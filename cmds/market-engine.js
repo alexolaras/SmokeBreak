@@ -106,7 +106,7 @@ export function walk(seed, impacts, from, to, visit, every = 1) {
 
 // `count` candles of `bucket` seconds, the last one holding `now` (and still moving), built from trades like on a real
 // exchange: open, high, low and close are prices of prints, v the volume in thousandths of SMK. `crew` is the crew's
-// trades the page knows of ([{ at, price, qty }]). A candle of up to 2 minutes looks at every bot print; a longer one at
+// trades the page knows of ([{ at, price, qty }], oldest first). A candle of up to 2 minutes looks at every bot print; a longer one at
 // about 40 of them, spread evenly, so its high and low are close, not exact. A candle without a print stays flat.
 export function candles(seed, impacts, bucket, count, now, crew = []) {
   const first = (Math.floor(now / bucket) - count + 1) * bucket;
@@ -170,8 +170,9 @@ export function botPrints(seed, impacts, from, to) {
   return out;
 }
 
-// The last trade at or before t: the bots' latest print, or a crew trade ([{ at, price }]) if one came after it. This
-// is "the price" on the chart and in every wallet; the bots quote around priceAt, the mid.
+// The last trade at or before t: the bots' latest print, or a crew trade if one came after it. `crew` is [{ at, price }]
+// oldest first, so of several in the same second the last one wins. This is "the price" on the chart and in every
+// wallet; the bots quote around priceAt, the mid.
 export function lastPrice(seed, impacts, t, crew = []) {
   let last = null;
   for (let i = Math.floor(t / PRINT_SLOT); !last; i--) {

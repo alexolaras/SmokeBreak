@@ -223,4 +223,62 @@ const newest = M.botPrints(v.seed, v.pushes, v.now - 60, v.now)[0];
 assert.deepEqual(M.lastPrice(v.seed, v.pushes, v.now), { at: newest.at, price: newest.price });
 assert.deepEqual(M.lastPrice(v.seed, v.pushes, v.now, [{ at: v.now, price: 1 }]), { at: v.now, price: 1 });
 
+// ---------- review fixes ----------
+// investing more restarts the clock: the old size's time under a cent is not paid again at the new size
+db.prepare("DELETE FROM business WHERE name = 'eve'").run();
+assert.equal((await eve.call('/api/invest', { amount: 1 })).invested, 1);
+now += 9 * DAY;
+assert.equal((await eve.me()).business.pending, 0, 'one cent earns under a cent in 9 days');
+assert.equal((await eve.call('/api/invest', { amount: 99999 })).paid, 0);
+assert.deepEqual((await eve.me()).business, { invested: 100000, pending: 0 }, 'nothing back-paid at the new size');
+now += DAY;
+assert.equal((await eve.me()).business.pending, 10000);
+
+// a muted person can't give either: a gift is a line in the chat
+assert.equal((await alex.call('/api/mute', { to: 'dan', minutes: 1 })).status, 200);
+const muted = await dan.give('alex', 'money', 1);
+assert.deepEqual([muted.status, muted.error], [403, 'muted']);
+now += 61000;
+assert.equal((await dan.give('alex', 'money', 1)).given, 1, 'free again after the mute');
+
+// a resting buy filled in parts never pays its seller more than it takes from what it holds
+now += 60000;
+v = await alex.view();
+let mid = M.priceAt(v.seed, v.pushes, now / 1000);
+const bidIn = M.ladder(mid, 'bid', 1)[0].price + 1;  // over the bots' bid: rests, and is the best bid
+const moneyNow = () => db.prepare('SELECT SUM(money) AS m FROM wallets').get().m + db.prepare('SELECT COALESCE(SUM(escrow), 0) AS e FROM orders').get().e;
+const moneyBefore = moneyNow();
+r = await alex.order({ side: 'buy', qty: 7, price: bidIn });
+assert.equal(r.rest, 7);
+for (let i = 0; i < 3; i++) assert.equal((await dan.order({ side: 'sell', qty: 1 })).cost, M.costDown(bidIn, 1), 'sold to alex');
+assert.equal((await alex.cancel('all')).cancelled, 1);
+const lost = moneyBefore - moneyNow();
+assert.ok(lost >= 0 && lost <= 3, `money only lost to rounding, never made: ${lost}`);
+
+// the last trade is the last fill: an order filling a person and then the bots in the same second ends on the bots' one
+now += 60000;
+v = await alex.view();
+mid = M.priceAt(v.seed, v.pushes, now / 1000);
+const askIn = M.ladder(mid, 'ask', 1)[0].price - 1;
+assert.equal((await alex.order({ side: 'sell', qty: 500, price: askIn })).rest, 500);
+r = await dan.order({ side: 'buy', qty: 5000 });
+assert.equal(r.filled, 5000);
+v = await dan.view();
+assert.deepEqual([v.tape[0].seller, v.tape[1].seller], ['', 'alex'], 'alex first, then the bots');
+assert.equal(v.last, v.tape[0].price, 'the newest fill, not the first one that second');
+
+// settling saves where it got to, so a restart doesn't replay from the oldest order; a long gap stays cheap
+now += 60000;
+await alex.order({ side: 'buy', qty: 1000, price: 1 });  // never fills
+await alex.view();
+const saved = db.prepare('SELECT settled_at FROM market').get().settled_at;
+assert.equal(saved, now / 1000);
+const again = new Smoke({ storage: { sql, setAlarm() { } }, getWebSockets: () => [] }, { TZ_NAME: 'Europe/Bucharest' });
+again.marketSeed();
+assert.equal(again.settledAt, saved, 'a restart picks up where settling got to');
+now += 90 * DAY;
+const t0s = performance.now();
+again.marketView('alex');
+assert.ok(performance.now() - t0s < 3000, `90 days unchecked settle quickly: ${Math.round(performance.now() - t0s)} ms`);
+
 console.log('market: all checks passed');
