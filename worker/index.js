@@ -34,7 +34,12 @@ const WALL_PAINT = /^(?:[0-9a-z]{3}[0-9a-f])+$/;
 // and an office of several people drawing at once shares one IP
 const MAX_WALL_POSTS_PER_MIN = 600;
 // the economy: money in cents, SMK in thousandths, both whole numbers (see cmds/market-engine.js for the market's price)
-const START_MONEY = 100000;     // 1,000.00 for every new wallet
+// A new wallet starts empty: a name costs nothing to make, so anything handed to each new one could be farmed with
+// throwaway names and passed on with `give` or the order book (issue #22)
+const START_MONEY = 0;
+// payday and ad payouts, everyone's together, per local day: per-name income can be farmed with throwaway names the same
+// way, so the most that can come out of nothing in a day is this, however many names there are
+const FAUCET_PER_DAY = 200000;  // 2,000.00
 const PAYDAY = 10000;           // 100.00 once a day, with `payday`
 const AD_PAY = 1000, AD_SECONDS = 15;  // 10.00 per ad watched to the end on ads.html, at most one per AD_SECONDS
 const BUSINESS_RATE = 0.10;     // a cigarette business pays this share of what went into it, per day
@@ -139,6 +144,8 @@ export class Smoke extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS wall (id INTEGER PRIMARY KEY, cells TEXT NOT NULL, v INTEGER NOT NULL)');
     // the pot of the next break: what each person has in it, and when it is drawn
     this.sql.exec('CREATE TABLE IF NOT EXISTS bets (name TEXT PRIMARY KEY, cigs INTEGER NOT NULL, draw_at REAL NOT NULL)');
+    // what payday and ads have paid out, everyone's together, on each local day; only today's row is kept
+    this.sql.exec('CREATE TABLE IF NOT EXISTS faucet (day TEXT PRIMARY KEY, paid INTEGER NOT NULL)');
     // the economy. A wallet is made with START_MONEY the first time its owner looks at the market or uses money.
     // payday: the local date it was last claimed; last_ad: when the last paid ad was
     this.sql.exec(`CREATE TABLE IF NOT EXISTS wallets (name TEXT PRIMARY KEY, money INTEGER NOT NULL, smk INTEGER NOT NULL,
@@ -372,6 +379,17 @@ export class Smoke extends DurableObject {
     return w;
   }
 
+  // what payday and ads may still pay out today, everyone's together
+  faucetLeft(day) {
+    return FAUCET_PER_DAY - (this.sql.exec('SELECT paid FROM faucet WHERE day = ?', day).toArray()[0]?.paid ?? 0);
+  }
+
+  // counts a payout against today's budget; the caller has checked it fits
+  faucetPay(day, amount) {
+    this.sql.exec('DELETE FROM faucet WHERE day != ?', day);
+    this.sql.exec('INSERT INTO faucet (day, paid) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET paid = paid + excluded.paid', day, amount);
+  }
+
   // adds cents and thousandths of SMK, or takes them when negative; the caller has checked there is enough
   move(who, money, smk) {
     this.wallet(who);
@@ -561,6 +579,8 @@ export class Smoke extends DurableObject {
     if (path === '/api/payday') {
       const day = this.localDay(now * 1000);
       if (w.payday === day) return json(409, { error: 'paid already' });
+      if (this.faucetLeft(day) < PAYDAY) return json(409, { error: 'faucet dry' });
+      this.faucetPay(day, PAYDAY);
       this.sql.exec('UPDATE wallets SET money = money + ?, payday = ? WHERE name = ?', PAYDAY, day, who);
       return json(200, { paid: PAYDAY });
     }
@@ -577,6 +597,9 @@ export class Smoke extends DurableObject {
     if (path === '/api/collect') return json(200, { paid: this.collect(who, now) });
     // '/api/ads/watched': ads.html plays an ad for AD_SECONDS, so a payout sooner than that after the last one is refused
     if (now - w.last_ad < AD_SECONDS) return json(429, { error: 'watch the whole ad' });
+    const day = this.localDay(now * 1000);
+    if (this.faucetLeft(day) < AD_PAY) return json(409, { error: 'faucet dry' });
+    this.faucetPay(day, AD_PAY);
     this.sql.exec('UPDATE wallets SET money = money + ?, last_ad = ? WHERE name = ?', AD_PAY, now, who);
     return json(200, { paid: AD_PAY });
   }
@@ -616,6 +639,7 @@ export class Smoke extends DurableObject {
       now, seed: this.marketSeed(), pushes, price, last, me, rich, tape,
       bids: book('buy'), asks: book('sell'),
       rate: BUSINESS_RATE, payday: PAYDAY, ad: { pay: AD_PAY, seconds: AD_SECONDS },
+      faucet: { day: FAUCET_PER_DAY, left: this.faucetLeft(this.localDay(now * 1000)) },
     };
   }
 

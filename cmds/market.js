@@ -49,7 +49,7 @@
   const ERRORS = {
     'not enough money': 'market.no-money', 'not enough smk': 'market.no-smk', 'too big': 'market.too-big',
     'too small': 'market.too-small', 'too many orders': 'market.too-many', 'no such order': 'market.no-order',
-    'paid already': 'payday.already', 'that is you': 'give.self', 'bad amount': 'give.bad', 'bad order': 'market.bad-order',
+    'paid already': 'payday.already', 'faucet dry': 'payday.dry', 'that is you': 'give.self', 'bad amount': 'give.bad', 'bad order': 'market.bad-order',
   };
   let view = null, fetchedAt = 0;  // the last /api/market, and when it came (performance.now())
   async function call(path, body) {
