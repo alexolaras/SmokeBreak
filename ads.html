@@ -219,7 +219,7 @@
         log(`<span class="g">+${fmt(adPay)} 💵 deposited.</span> <span class="d">${esc(pick(['the economy thanks you.', 'Victor is jealous.', 'that is 10 more than Dan has.', 'withdrawals open at 11:00 (year not specified).', 'you are now technically an investor.']))}</span>`);
         $('screen').innerHTML = `<div><div class="brand">💰 +${fmt(adPay)} 💵</div><div class="tag">balance: ${fmt(wallet ? wallet.money : 0)} 💵</div></div>`;
       } catch (err) {
-        log(`<span class="r">✗ ${esc(err.message === 'watch the whole ad' ? 'payout refused: watch the whole ad (one per ' + adSecs + 's)' : err.message === 'slow down' ? 'slow down, capitalist' : err.message === 'login first' ? 'logged out: log in on the terminal' : err.message)}</span>`);
+        log(`<span class="r">✗ ${esc(err.message === 'watch the whole ad' ? 'payout refused: watch the whole ad (one per ' + adSecs + 's)' : err.message === 'faucet dry' ? 'payout refused: today\'s payouts are all gone. back tomorrow' : err.message === 'slow down' ? 'slow down, capitalist' : err.message === 'login first' ? 'logged out: log in on the terminal' : err.message)}</span>`);
         autoplay = false; renderAuto();
       } finally {
         playing = false;

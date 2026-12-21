@@ -16,9 +16,10 @@ break ends, the list starts fresh.
 - **Logins**: `login <name>` with a 4-digit PIN, `link` for a one-time code to log in on another device, and a session
   cookie that lasts up to 400 days
 - **Admins**: `mute <name> <1|5|15>` and `remove <name>`, for the names in `ADMINS`
-- **Smoke economy**: everyone gets a wallet with 1,000 money. `payday` pays 100 a day, `give <name> <amount> [money|smk]`
+- **Smoke economy**: a wallet starts empty. `payday` pays 100 a day, `give <name> <amount> [money|smk]`
   passes money or SMK on, `invest` puts money into a cigarette business that pays 10% of it a day (`collect`), and `ads`
-  pays 10 money per ad watched to the end
+  pays 10 money per ad watched to the end. Payday and ads share one budget of 2,000 a day for the whole crew, so
+  throwaway names can't print money
 - **SMK market**: `market [1h|6h|1d|1w]` draws live candles, the book and the tape. `buy` / `sell` trade SMK at the market
   or with a limit (`buy 2 @ 95`), `orders`, `cancel`, `trades`, `wallet` and `rich`. The price is a formula of the time
   (`cmds/market-engine.js`): very volatile, with news jumps, and pushed by big trades. So any moment of its history can

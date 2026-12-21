@@ -844,6 +844,7 @@ market.too-many,cmds/market.js,51,20 orders open already. cancel some first.
 market.no-order,cmds/market.js,51,none of your open orders has that id. see: orders
 market.bad-order,cmds/market.js,52,the exchange doesn't understand that order.
 payday.already,cmds/market.js,52,payday already claimed today. come back tomorrow.
+payday.dry,cmds/market.js,52,"today's payday and ad money is all paid out, for everyone. come back tomorrow."
 give.self,cmds/market.js,52,giving to yourself is called accounting.
 give.bad,cmds/market.js,52,that amount makes no sense.
 market.login-first,cmds/market.js,77,log in to trade: {cmd}

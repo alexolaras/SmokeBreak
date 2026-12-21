@@ -46,7 +46,12 @@ assert.ok(first.price > 0 && Number.isInteger(first.seed));
 assert.equal(first.price, M.priceAt(first.seed, first.pushes, first.now), 'the page can work out the same price');
 assert.equal((await guest.call('/api/payday', {})).status, 401);
 let me = await alex.me();
-assert.deepEqual([me.money, me.smk, me.payday, me.orders, me.trades], [100000, 0, true, [], []], '1,000.00 to start');
+assert.deepEqual([me.money, me.smk, me.payday, me.orders, me.trades], [0, 0, true, [], []], 'a new wallet starts empty');
+assert.deepEqual([(await dan.me()).money, (await eve.me()).money], [0, 0]);
+// issue #22: a throwaway name has nothing to pass on
+const throwaway = await person('poc');
+assert.equal((await throwaway.give('alex', 'money', 1)).error, 'not enough money', 'no free money to farm');
+db.prepare('UPDATE wallets SET money = 100000').run();  // what follows was written for 1,000.00 each
 
 // ---------- payday: 100.00 once a local day ----------
 assert.equal((await alex.call('/api/payday', {})).paid, 10000);
@@ -90,6 +95,23 @@ assert.equal((await dan.call('/api/ads/watched', {})).error, 'watch the whole ad
 now += 5000;
 assert.equal((await dan.call('/api/ads/watched', {})).paid, 1000);
 assert.equal((await dan.me()).money, 104500);
+
+// ---------- payday and ads share one budget a day, for everyone ----------
+const day = smoke.localDay(now), spent = db.prepare('SELECT paid FROM faucet WHERE day = ?').get(day).paid;
+assert.equal(spent, 2000, "today's two ads (the paydays were on earlier days)");
+assert.equal((await dan.view()).faucet.left, 200000 - spent);
+db.prepare('UPDATE faucet SET paid = ? WHERE day = ?').run(200000 - 5000, day);  // as if lots of names had been paid today
+assert.equal((await dan.call('/api/payday', {})).error, 'faucet dry', 'payday is more than is left');
+now += 15000;
+assert.equal((await dan.call('/api/ads/watched', {})).paid, 1000, 'an ad still fits');
+assert.equal((await dan.view()).faucet.left, 4000);
+for (let i = 0; i < 4; i++) { now += 15000; assert.equal((await dan.call('/api/ads/watched', {})).paid, 1000); }
+now += 15000;
+assert.equal((await dan.call('/api/ads/watched', {})).error, 'faucet dry', 'nothing left today');
+assert.equal((await dan.me()).money, 109500);
+now += DAY;
+assert.equal((await dan.call('/api/payday', {})).paid, 10000, 'a new day, a new budget');
+assert.equal(db.prepare('SELECT COUNT(*) AS n FROM faucet').get().n, 1, "only today's row is kept");
 
 // ---------- market orders against the bots ----------
 // whatever the price is (the seed is random), everyone can afford what follows
@@ -195,7 +217,7 @@ assert.deepEqual(me.trades[0], { id: me.trades[0].id, at: hit.t, price: hit.leve
 
 // ---------- the richest: money, held money and SMK at the price ----------
 v = await guest.view();
-assert.deepEqual(v.rich.map(x => x.name).sort(), ['alex', 'dan', 'eve']);
+assert.deepEqual(v.rich.map(x => x.name).sort(), ['alex', 'dan', 'eve', 'poc']);
 assert.equal(v.last, M.lastPrice(v.seed, v.pushes, v.now, v.tape).price, 'SMK are worth the last trade');
 for (const x of v.rich) assert.equal(x.worth, x.money + M.costDown(v.last, x.smk));
 assert.ok(v.rich[0].worth >= v.rich[1].worth && v.rich[1].worth >= v.rich[2].worth);
