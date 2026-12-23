@@ -800,49 +800,53 @@ wall.guest,cmds/wall.js,157,just looking. {cmd} to paint
 wall.here,cmds/wall.js,160,also here: {names}
 wall.offline,cmds/wall.js,363,"the wall lives on the server, and this page has none. {cmd} starts one"
 wall.left,cmds/wall.js,366,"back in the terminal. the wall keeps everything, see it again with {cmd}"
-help.news,cmds/news.js,45,what's new in this terminal
-news.title,cmds/news.js,40,release notes
-news.new,cmds/news.js,32,new
-news.new-label,cmds/news.js,54,new:
-news.details,cmds/news.js,54,type {cmd} for the details.
-news.older,cmds/news.js,42,older: {cmd}
-news.economy-title,cmds/news.js,14,the smoke economy
-news.economy-date,cmds/news.js,14,Dec 21
-news.economy.1,cmds/news.js,14,"a wallet for everyone, starting empty. 100 money a day with payday"
-news.economy.2,cmds/news.js,14,"10 money per ad watched to the end. payday and ads share 2,000 a day for the whole crew"
-news.economy.3,cmds/news.js,14,"a cigarette business pays 10% of what went in, every day, forever. collect cashes in"
-news.economy.4,cmds/news.js,14,"SMK/money market: live candles, the book and the tape, from 1m to 1d"
-news.economy.5,cmds/news.js,14,"buy and sell SMK at the market or with a limit (buy 2 @ 95). orders, cancel, trades"
-news.economy.6,cmds/news.js,14,give someone money or SMK. it shows in the chat
-news.economy.7,cmds/news.js,14,"the richest smokers: money, SMK, open orders and the business"
-news.wall-title,cmds/news.js,15,the balcony wall
-news.wall-date,cmds/news.js,15,Dec 18
-news.wall.1,cmds/news.js,15,"the whole terminal turns into one drawing board the crew shares, live"
-news.wall.2,cmds/news.js,15,"15 colours, an eraser and 3 brush sizes. right-click erases"
-news.wall.3,cmds/news.js,15,nothing wipes it: what you paint stays until someone paints over it
-news.pot-title,cmds/news.js,16,the cigarette pot
-news.pot-date,cmds/news.js,16,Dec 17
-news.pot.1,cmds/news.js,16,put 1 to 20 cigarettes in the pot for the next break. one cigarette is one ticket
-news.pot.2,cmds/news.js,16,"without a number: who is in, and their odds"
-news.pot.3,cmds/news.js,16,the winner takes it all when the break starts. can't wait? this draws it now
-news.live-title,cmds/news.js,17,live updates + balcony weather
-news.live-date,cmds/news.js,17,Dec 17
-news.live.1,cmds/news.js,17,"chat, pokes and who-is-typing arrive instantly over one connection, no more checking every 2 seconds"
-news.live.2,cmds/news.js,17,"balcony forecast for the coming breaks: temperature, rain, wind, lighter difficulty, jacket advice, best break ⭐"
-news.live.3,cmds/news.js,17,the break-start notification now says what to wear
-news.live.4,cmds/news.js,17,this list. it shows up once when something is new
-news.pins-title,cmds/news.js,18,PINs
-news.pins-date,cmds/news.js,18,Dec 17
-news.pins.1,cmds/news.js,18,a new name asks for a 4-digit PIN; it logs you in anywhere. 5 wrong tries lock it for an hour
-news.pins.2,cmds/news.js,18,set a new PIN from a browser that is logged in (also how a forgotten one gets replaced)
-news.pins.3,cmds/news.js,18,logs you out in every browser at once
-news.pins.4,cmds/news.js,18,a name nobody used for 30 days is free again
-news.cloud-title,cmds/news.js,19,on the internet
-news.cloud-date,cmds/news.js,19,Dec 17
-news.cloud.1,cmds/news.js,19,"the terminal lives on Cloudflare now, for everyone, no laptop running serve.py"
-news.cloud.2,cmds/news.js,19,"this browser stays logged in, and nobody else can post as you"
-news.cloud.3,cmds/news.js,19,a one-time code to log in on another device
-news.cloud.4,cmds/news.js,19,"browser notifications for pokes, chat, who is going and break time"
+help.news,cmds/news.js,46,what's new in this terminal
+news.title,cmds/news.js,41,release notes
+news.new,cmds/news.js,33,new
+news.new-label,cmds/news.js,55,new:
+news.details,cmds/news.js,55,type {cmd} for the details.
+news.older,cmds/news.js,43,older: {cmd}
+news.catchphrase-title,cmds/news.js,14,catchphrase of the day
+news.catchphrase-date,cmds/news.js,14,Dec 23
+news.catchphrase.1,cmds/news.js,14,"one line under the title bar, the same for the whole crew. a new one every day"
+news.catchphrase.2,cmds/news.js,14,"prints it in the terminal, for when it needs quoting"
+news.economy-title,cmds/news.js,15,the smoke economy
+news.economy-date,cmds/news.js,15,Dec 21
+news.economy.1,cmds/news.js,15,"a wallet for everyone, starting empty. 100 money a day with payday"
+news.economy.2,cmds/news.js,15,"10 money per ad watched to the end. payday and ads share 2,000 a day for the whole crew"
+news.economy.3,cmds/news.js,15,"a cigarette business pays 10% of what went in, every day, forever. collect cashes in"
+news.economy.4,cmds/news.js,15,"SMK/money market: live candles, the book and the tape, from 1m to 1d"
+news.economy.5,cmds/news.js,15,"buy and sell SMK at the market or with a limit (buy 2 @ 95). orders, cancel, trades"
+news.economy.6,cmds/news.js,15,give someone money or SMK. it shows in the chat
+news.economy.7,cmds/news.js,15,"the richest smokers: money, SMK, open orders and the business"
+news.wall-title,cmds/news.js,16,the balcony wall
+news.wall-date,cmds/news.js,16,Dec 18
+news.wall.1,cmds/news.js,16,"the whole terminal turns into one drawing board the crew shares, live"
+news.wall.2,cmds/news.js,16,"15 colours, an eraser and 3 brush sizes. right-click erases"
+news.wall.3,cmds/news.js,16,nothing wipes it: what you paint stays until someone paints over it
+news.pot-title,cmds/news.js,17,the cigarette pot
+news.pot-date,cmds/news.js,17,Dec 17
+news.pot.1,cmds/news.js,17,put 1 to 20 cigarettes in the pot for the next break. one cigarette is one ticket
+news.pot.2,cmds/news.js,17,"without a number: who is in, and their odds"
+news.pot.3,cmds/news.js,17,the winner takes it all when the break starts. can't wait? this draws it now
+news.live-title,cmds/news.js,18,live updates + balcony weather
+news.live-date,cmds/news.js,18,Dec 17
+news.live.1,cmds/news.js,18,"chat, pokes and who-is-typing arrive instantly over one connection, no more checking every 2 seconds"
+news.live.2,cmds/news.js,18,"balcony forecast for the coming breaks: temperature, rain, wind, lighter difficulty, jacket advice, best break ⭐"
+news.live.3,cmds/news.js,18,the break-start notification now says what to wear
+news.live.4,cmds/news.js,18,this list. it shows up once when something is new
+news.pins-title,cmds/news.js,19,PINs
+news.pins-date,cmds/news.js,19,Dec 17
+news.pins.1,cmds/news.js,19,a new name asks for a 4-digit PIN; it logs you in anywhere. 5 wrong tries lock it for an hour
+news.pins.2,cmds/news.js,19,set a new PIN from a browser that is logged in (also how a forgotten one gets replaced)
+news.pins.3,cmds/news.js,19,logs you out in every browser at once
+news.pins.4,cmds/news.js,19,a name nobody used for 30 days is free again
+news.cloud-title,cmds/news.js,20,on the internet
+news.cloud-date,cmds/news.js,20,Dec 17
+news.cloud.1,cmds/news.js,20,"the terminal lives on Cloudflare now, for everyone, no laptop running serve.py"
+news.cloud.2,cmds/news.js,20,"this browser stays logged in, and nobody else can post as you"
+news.cloud.3,cmds/news.js,20,a one-time code to log in on another device
+news.cloud.4,cmds/news.js,20,"browser notifications for pokes, chat, who is going and break time"
 market.money-unit,index.html,459,money
 market.closed,cmds/market.js,61,the market is closed here: serve.py has no economy. run {cmd} for the real one.
 market.no-money,cmds/market.js,50,"not enough money. try payday, ads, or selling something."
@@ -932,3 +936,38 @@ doing.cancel,index.html,375,cancelling orders
 market.chart-label,cmds/market.js,299,"SMK/money chart: {price} now, high {high}, low {low}"
 market.candles,cmds/market.js,263,{n} candles
 market.interval,cmds/market.js,291,candle length
+doing.catchphrase,index.html,375,practising the catchphrase
+help.catchphrase,cmds/catchphrase.js,42,"today's catchphrase, the same for the whole crew"
+catchphrase.title,cmds/catchphrase.js,26,catchphrase of the day
+catchphrase.rule,cmds/catchphrase.js,41,house rule: everyone says it at least once before {time}
+catchphrase.1,cmds/catchphrase.js,8,I'll be back. In 15 minutes.
+catchphrase.2,cmds/catchphrase.js,8,"Houston, we have a lighter."
+catchphrase.3,cmds/catchphrase.js,8,May the smoke be with you.
+catchphrase.4,cmds/catchphrase.js,8,To puff or not to puff was never the question.
+catchphrase.5,cmds/catchphrase.js,8,Winter is coming. Bring the other jacket.
+catchphrase.6,cmds/catchphrase.js,8,One does not simply skip the 11:00.
+catchphrase.7,cmds/catchphrase.js,8,"Elementary, my dear Watson: it was DNS."
+catchphrase.8,cmds/catchphrase.js,8,I'm gonna make you an offer you can't refuse: 11:00.
+catchphrase.9,cmds/catchphrase.js,8,You shall not pass. The balcony is full.
+catchphrase.10,cmds/catchphrase.js,8,Keep calm and blame the cache.
+catchphrase.11,cmds/catchphrase.js,8,Say hello to my little lighter.
+catchphrase.12,cmds/catchphrase.js,8,There's no place like 127.0.0.1. Except the balcony.
+catchphrase.13,cmds/catchphrase.js,8,"Hasta la vista, stand-up."
+catchphrase.14,cmds/catchphrase.js,8,Just one more thing. And then one more cigarette.
+catchphrase.15,cmds/catchphrase.js,8,I love the smell of a green build in the morning.
+catchphrase.16,cmds/catchphrase.js,8,Life is like a pack of cigarettes: somebody always took the last one.
+catchphrase.17,cmds/catchphrase.js,8,The first rule of smoke break: everybody talks about smoke break.
+catchphrase.18,cmds/catchphrase.js,8,"Frankly, my dear, I don't give a deploy."
+catchphrase.19,cmds/catchphrase.js,8,We're gonna need a bigger ashtray.
+catchphrase.20,cmds/catchphrase.js,8,"Here's looking at you, build."
+catchphrase.21,cmds/catchphrase.js,8,Show me the lighter!
+catchphrase.22,cmds/catchphrase.js,8,With great uptime comes great balcony time.
+catchphrase.23,cmds/catchphrase.js,8,"Toto, I've a feeling we're not in staging anymore."
+catchphrase.24,cmds/catchphrase.js,8,"Beam me down, Scotty. The elevator is broken again."
+catchphrase.25,cmds/catchphrase.js,8,Live long and take breaks.
+catchphrase.26,cmds/catchphrase.js,8,Why so serious? It's only production.
+catchphrase.27,cmds/catchphrase.js,8,It works on my balcony.
+catchphrase.28,cmds/catchphrase.js,8,"Go ahead, merge my day."
+catchphrase.29,cmds/catchphrase.js,8,"I came, I saw, I forgot the lighter."
+catchphrase.30,cmds/catchphrase.js,8,Nobody puts the backlog in the corner. It put itself there.
+catchphrase.31,cmds/catchphrase.js,8,"That's all, folks. Back to work."

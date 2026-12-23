@@ -1193,7 +1193,7 @@
   (async () => {
     await L10n.load('i18n/strings.csv');
     startApp();
-    for (const src of ['cmds/games.js', 'cmds/devops.js', 'cmds/fx.js', 'cmds/weather.js', 'cmds/wall.js', 'cmds/pot.js', 'cmds/news.js', 'cmds/market.js'])
+    for (const src of ['cmds/games.js', 'cmds/devops.js', 'cmds/fx.js', 'cmds/weather.js', 'cmds/wall.js', 'cmds/pot.js', 'cmds/news.js', 'cmds/market.js', 'cmds/catchphrase.js'])
       await loadScript(src).catch(err => console.error('smoke-break:', err.message));  // a missing pack leaves the others working
     SB.boot();
   })();
