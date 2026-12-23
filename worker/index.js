@@ -1,6 +1,7 @@
 // Cloudflare port of serve.py: the static page is served as assets, /api/* lands here.
 // One Durable Object holds the state, so requests run one at a time like serve.py's lock.
 import { DurableObject } from 'cloudflare:workers';
+import * as M from '../cmds/market-engine.js';
 
 const NAME = /^[a-z][a-z0-9_-]{0,15}$/;
 const PIN = /^[0-9]{4}$/;
@@ -9,10 +10,11 @@ const MAX_BODY = 2048, MAX_TEXT = 200;
 const BREAKS = ['11:00', '13:00', '16:00', '18:00'];
 const BREAK_MINUTES = 15;
 const MAX_PRESENCE = 200, MAX_POSTS_PER_MIN = 60, MAX_CREW = 50;
-const FIRST_CREW = ['victor', 'dan'];
+const FIRST_CREW = ['victor', 'dan', 'vlad'];
 // who may mute and remove others. Only a name that already has a PIN belongs here: whoever claims it is the admin
 const ADMINS = ['alex'];
 const MUTE_MINUTES = [1, 5, 15];
+const MAX_BET = 20;  // cigarettes per person and pot: one pack
 const KEEP_SECONDS = 7 * 24 * 3600;
 const COOKIE = 'sb_session';
 const SESSION_SECONDS = 400 * 24 * 3600;  // browsers cap cookies at 400 days; every page load renews it
@@ -31,6 +33,24 @@ const WALL_PAINT = /^(?:[0-9a-z]{3}[0-9a-f])+$/;
 // per IP, apart from the limit on chat and pokes: a page sends about 3 batches a second while someone draws,
 // and an office of several people drawing at once shares one IP
 const MAX_WALL_POSTS_PER_MIN = 600;
+// the economy: money in cents, SMK in thousandths, both whole numbers (see cmds/market-engine.js for the market's price)
+// A new wallet starts empty: a name costs nothing to make, so anything handed to each new one could be farmed with
+// throwaway names and passed on with `give` or the order book (issue #22)
+const START_MONEY = 0;
+// payday and ad payouts, everyone's together, per local day: per-name income can be farmed with throwaway names the same
+// way, so the most that can come out of nothing in a day is this, however many names there are
+const FAUCET_PER_DAY = 200000;  // 2,000.00
+const PAYDAY = 10000;           // 100.00 once a day, with `payday`
+const AD_PAY = 1000, AD_SECONDS = 15;  // 10.00 per ad watched to the end on ads.html, at most one per AD_SECONDS
+const BUSINESS_RATE = 0.10;     // a cigarette business pays this share of what went into it, per day
+const MAX_AMOUNT = 1e12;        // any amount in a request, in cents or thousandths of SMK
+const MAX_PRICE = 1e9;          // a limit price, in cents
+const MAX_ORDERS = 20;          // resting orders per person
+const MARKET_HISTORY = 7 * 24 * 3600;  // the trades' pushes the page gets
+// how far settling resting orders saves where it got to (a restart checks this much again), and the most price ticks one
+// settle looks at: a longer stretch since the last check is looked at more coarsely, so no request replays months
+const SETTLE_SAVE_SECONDS = 60, MAX_SETTLE_TICKS = 100000;
+const ECONOMY = ['/api/order', '/api/cancel', '/api/give', '/api/payday', '/api/invest', '/api/collect', '/api/ads/watched'];
 
 const json = (status, payload) => new Response(JSON.stringify(payload), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
@@ -50,6 +70,15 @@ function randomToken() {
 
 function randomCode() {
   return [...crypto.getRandomValues(new Uint8Array(6))].map(b => LINK_ALPHABET[b % LINK_ALPHABET.length]).join('');
+}
+
+// a fair whole number from 0 to n - 1: numbers past the last full multiple of n would favour the low ones, so they are redrawn
+function randomBelow(n) {
+  const limit = 2 ** 32 - 2 ** 32 % n;
+  for (;;) {
+    const [x] = crypto.getRandomValues(new Uint32Array(1));
+    if (x < limit) return x % n;
+  }
 }
 
 async function sha256(text) {
@@ -72,6 +101,9 @@ function safeEqual(a, b) {
   for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
   return diff === 0;
 }
+
+// what a cigarette business row has earned since it last paid out, in whole cents
+const earned = (b, now) => Math.floor(b.invested * BUSINESS_RATE * Math.max(0, now - b.paid_at) / 86400);
 
 export default {
   async fetch(request, env) {
@@ -96,7 +128,7 @@ export class Smoke extends DurableObject {
     this.wall = null;              // { cells: [hex digit per cell], v }, read once and kept; v counts the batches painted
     // Every poll needs the same chat, crew and RSVPs, so they are read once and kept until something is written
     // (the free plan allows 5M rows read a day; uncached, a poll reads about 100). Lost when the object sleeps, which is fine.
-    this.cached = null;            // { since, events, rsvp, people }
+    this.cached = null;            // { since, events, rsvp, people, bets }
     this.sessions = new Map();     // token hash -> { name ('' when unknown), seen }; cleared on login and logout
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS events (
@@ -113,6 +145,29 @@ export class Smoke extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS link_codes (name TEXT PRIMARY KEY, code TEXT NOT NULL, expires REAL NOT NULL, tries INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS mutes (name TEXT PRIMARY KEY, until REAL NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS wall (id INTEGER PRIMARY KEY, cells TEXT NOT NULL, v INTEGER NOT NULL)');
+    // the pot of the next break: what each person has in it, and when it is drawn
+    this.sql.exec('CREATE TABLE IF NOT EXISTS bets (name TEXT PRIMARY KEY, cigs INTEGER NOT NULL, draw_at REAL NOT NULL)');
+    // what payday and ads have paid out, everyone's together, on each local day; only today's row is kept
+    this.sql.exec('CREATE TABLE IF NOT EXISTS faucet (day TEXT PRIMARY KEY, paid INTEGER NOT NULL)');
+    // the economy. A wallet is made with START_MONEY the first time its owner looks at the market or uses money.
+    // payday: the local date it was last claimed; last_ad: when the last paid ad was
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS wallets (name TEXT PRIMARY KEY, money INTEGER NOT NULL, smk INTEGER NOT NULL,
+      payday TEXT NOT NULL, last_ad REAL NOT NULL)`);
+    // a cigarette business: what went into it (it never comes back out) and up to when it has paid out
+    this.sql.exec('CREATE TABLE IF NOT EXISTS business (name TEXT PRIMARY KEY, invested INTEGER NOT NULL, paid_at REAL NOT NULL)');
+    // resting limit orders. qty is what is left; a buy holds escrow = costUp(price, qty) of its owner's money, a sell holds qty SMK
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, side TEXT NOT NULL,
+      price INTEGER NOT NULL, qty INTEGER NOT NULL, escrow INTEGER NOT NULL, at REAL NOT NULL)`);
+    // every fill; '' for the bots. side is the taker's, push what the fill did to the price (only walks through the bots push)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS trades (id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL, price INTEGER NOT NULL,
+      qty INTEGER NOT NULL, side TEXT NOT NULL, buyer TEXT NOT NULL, seller TEXT NOT NULL, push REAL NOT NULL)`);
+    this.sql.exec('CREATE INDEX IF NOT EXISTS trades_at ON trades (at)');
+    // the market's noise seed, and up to when resting orders have been checked against the price
+    this.sql.exec('CREATE TABLE IF NOT EXISTS market (id INTEGER PRIMARY KEY, seed INTEGER NOT NULL, settled_at REAL NOT NULL DEFAULT 0)');
+    try { this.sql.exec('ALTER TABLE market ADD COLUMN settled_at REAL NOT NULL DEFAULT 0'); } catch { }  // a market from before the column
+    this.seed = null;      // the market row, read once with the seed
+    this.pushes = null;    // [[at, push], ...] of the last MARKET_HISTORY, read once and kept until a trade pushes
+    this.settledAt = 0;    // as saved in the market row, or newer; settledSaved is what the row has
     if (!this.sql.exec('SELECT 1 FROM users LIMIT 1').toArray().length)
       for (const name of FIRST_CREW) this.sql.exec('INSERT INTO users (name, created_at) VALUES (?, ?)', name, Date.now() / 1000);
     this.sql.exec('DELETE FROM events WHERE at < ?', Date.now() / 1000 - KEEP_SECONDS);
@@ -180,19 +235,52 @@ export class Smoke extends DurableObject {
     this.cached = null;
   }
 
-  // An answer counts for the next break, so only answers after the previous break ended are current.
-  rsvpSince(nowMs) {
+  // when the last break ended and when the next one starts, in seconds
+  breakTimes(nowMs) {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
       timeZone: this.tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
     }).formatToParts(nowMs).map(x => [x.type, +x.value]));
     const wallNow = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
     const offset = Math.round((wallNow - nowMs) / 60000) * 60000;  // tz offset at "now"
-    const ends = [];
-    for (const back of [0, 1]) for (const b of BREAKS) {
+    const starts = [];
+    for (const day of [-1, 0, 1]) for (const b of BREAKS) {
       const [h, m] = b.split(':').map(Number);
-      ends.push(Date.UTC(p.year, p.month - 1, p.day - back, h, m + BREAK_MINUTES) - offset);
+      starts.push(Date.UTC(p.year, p.month - 1, p.day + day, h, m) - offset);
     }
-    return Math.max(...ends.filter(e => e <= nowMs)) / 1000;
+    const ends = starts.map(s => s + BREAK_MINUTES * 60000);
+    return { ended: Math.max(...ends.filter(e => e <= nowMs)) / 1000, next: Math.min(...starts.filter(s => s > nowMs)) / 1000 };
+  }
+
+  // ---------- the pot: everyone bets cigarettes until the next break starts, then one of them gets all of it ----------
+  // sets what `who` has in the pot; 0 takes it back
+  bet(who, cigs) {
+    this.draw();  // a pot whose break has started goes first, so a late bet can't join it
+    const before = this.sql.exec('SELECT cigs FROM bets WHERE name = ?', who).toArray()[0]?.cigs ?? 0;
+    if (cigs === before) return;
+    const { next } = this.breakTimes(Date.now());
+    if (cigs) this.sql.exec('INSERT OR REPLACE INTO bets (name, cigs, draw_at) VALUES (?, ?, ?)', who, cigs, next);
+    else this.sql.exec('DELETE FROM bets WHERE name = ?', who);
+    this.host.storage.setAlarm(next * 1000);
+    this.addEvent(who, 'bet', String(cigs));
+  }
+
+  // Every cigarette is one ticket, so a chance to win is exactly a share of the pot. The event's `who` is the winner and
+  // its value what everyone had in. Someone alone in the pot wins their own cigarettes back.
+  draw(early = false) {
+    const bets = this.sql.exec('SELECT name, cigs, draw_at FROM bets ORDER BY rowid').toArray();
+    if (!bets.length || !(early || bets.some(b => b.draw_at <= Date.now() / 1000))) return;
+    let ticket = randomBelow(bets.reduce((sum, b) => sum + b.cigs, 0));
+    const winner = bets.find(b => (ticket -= b.cigs) < 0).name;
+    this.sql.exec('DELETE FROM bets');
+    this.addEvent(winner, 'draw', JSON.stringify(Object.fromEntries(bets.map(b => [b.name, b.cigs]))));
+  }
+
+  // the runtime wakes the object for this when the break starts
+  async alarm() {
+    this.draw();
+    const left = this.sql.exec('SELECT MIN(draw_at) AS at FROM bets').toArray()[0].at;
+    if (left) await this.host.storage.setAlarm(left * 1000);  // woken too early, or for a pot that was drawn already
+    this.broadcast();
   }
 
   // presence comes from the session, so nobody can show up as someone else
@@ -247,16 +335,18 @@ export class Smoke extends DurableObject {
   }
 
   snapshot() {
-    const since = this.rsvpSince(Date.now());  // changes when a break ends, which also starts a fresh RSVP list
+    // An answer counts for the next break, so only answers after the previous break ended are current.
+    const { ended: since, next } = this.breakTimes(Date.now());
     if (!this.cached || this.cached.since !== since) {
       const events = this.sql.exec('SELECT id, who, kind, value, at FROM events ORDER BY id DESC LIMIT 50').toArray().reverse();
       const rsvp = {};
       for (const r of this.sql.exec("SELECT who, value FROM events WHERE kind = 'rsvp' AND at >= ? ORDER BY id", since))
         rsvp[r.who] = r.value;
       const people = this.sql.exec('SELECT name FROM users ORDER BY rowid LIMIT ?', MAX_CREW).toArray().map(r => r.name);
-      this.cached = { since, events, rsvp, people };
+      const bets = Object.fromEntries(this.sql.exec('SELECT name, cigs FROM bets ORDER BY rowid').toArray().map(b => [b.name, b.cigs]));
+      this.cached = { since, events, rsvp, people, bets };
     }
-    const { events, rsvp, people } = this.cached;
+    const { events, rsvp, people, bets } = this.cached;
     const now = Date.now() / 1000, presence = {};
     for (const [who, at] of this.lastSeen) presence[who] = { ago: Math.floor(now - at), left: true, typing: false, away: false, doing: '' };  // their last page closed
     for (const [who, p] of this.presence) presence[who] = { ago: Math.floor(now - p.seen), typing: p.typing, away: p.away, doing: p.doing };
@@ -271,7 +361,293 @@ export class Smoke extends DurableObject {
       l.doing ||= a.doing;
     }
     Object.assign(presence, live);
-    return { breaks: BREAKS, break_minutes: BREAK_MINUTES, people, rsvp, presence, events };
+    return { breaks: BREAKS, break_minutes: BREAK_MINUTES, people, rsvp, presence, events, pot: { draw_at: next, bets } };
+  }
+
+  // ---------- the economy: wallets, gifts, payday, the cigarette business and the SMK/money market ----------
+  // Nothing in here awaits, so every request runs start to end on its own, like the rest of the object.
+
+  // pages with the market open fetch it again
+  ping() {
+    const msg = JSON.stringify({ t: 'market' });
+    for (const ws of this.sockets()) try { ws.send(msg); } catch { }
+  }
+
+  wallet(who) {
+    let w = this.sql.exec('SELECT money, smk, payday, last_ad FROM wallets WHERE name = ?', who).toArray()[0];
+    if (!w) {
+      w = { money: START_MONEY, smk: 0, payday: '', last_ad: 0 };
+      this.sql.exec('INSERT INTO wallets (name, money, smk, payday, last_ad) VALUES (?, ?, ?, ?, ?)', who, w.money, w.smk, w.payday, w.last_ad);
+    }
+    return w;
+  }
+
+  // what payday and ads may still pay out today, everyone's together
+  faucetLeft(day) {
+    return FAUCET_PER_DAY - (this.sql.exec('SELECT paid FROM faucet WHERE day = ?', day).toArray()[0]?.paid ?? 0);
+  }
+
+  // counts a payout against today's budget; the caller has checked it fits
+  faucetPay(day, amount) {
+    this.sql.exec('DELETE FROM faucet WHERE day != ?', day);
+    this.sql.exec('INSERT INTO faucet (day, paid) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET paid = paid + excluded.paid', day, amount);
+  }
+
+  // adds cents and thousandths of SMK, or takes them when negative; the caller has checked there is enough
+  move(who, money, smk) {
+    this.wallet(who);
+    this.sql.exec('UPDATE wallets SET money = money + ?, smk = smk + ? WHERE name = ?', money, smk, who);
+  }
+
+  localDay(ms) {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: this.tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
+  }
+
+  marketSeed() {
+    if (this.seed === null) {
+      const row = this.sql.exec('SELECT seed, settled_at FROM market WHERE id = 1').toArray()[0];
+      this.seed = row ? row.seed : crypto.getRandomValues(new Int32Array(1))[0];
+      this.settledAt = this.settledSaved = row ? row.settled_at : 0;
+      if (!row) this.sql.exec('INSERT INTO market (id, seed, settled_at) VALUES (1, ?, 0)', this.seed);
+    }
+    return this.seed;
+  }
+
+  marketPushes() {
+    if (!this.pushes) this.pushes = this.sql.exec('SELECT at, push FROM trades WHERE push != 0 AND at > ? ORDER BY at, id',
+      Date.now() / 1000 - MARKET_HISTORY - M.IMPACT_MEMORY).toArray().map(r => [r.at, r.push]);
+    return this.pushes;
+  }
+
+  price(t) {
+    return M.priceAt(this.marketSeed(), this.marketPushes(), t);
+  }
+
+  trade(at, price, qty, side, buyer, seller, push = 0) {
+    this.sql.exec('INSERT INTO trades (at, price, qty, side, buyer, seller, push) VALUES (?, ?, ?, ?, ?, ?, ?)', at, price, qty, side, buyer, seller, push);
+    if (push) this.pushes = null;
+  }
+
+  // q of the resting order o fills at its price, at time t, against `other` ('' for the bots)
+  fillResting(o, q, t, other) {
+    const rest = o.qty - q;
+    if (o.side === 'buy') {
+      this.move(o.name, 0, q);  // its money is held already: the escrow shrinks to what the rest costs
+      o.escrow = M.costUp(o.price, rest);
+      this.trade(t, o.price, q, 'sell', o.name, other);
+    } else {
+      this.move(o.name, M.costDown(o.price, q), 0);
+      this.trade(t, o.price, q, 'buy', other, o.name);
+    }
+    o.qty = rest;
+    if (rest) this.sql.exec('UPDATE orders SET qty = ?, escrow = ? WHERE id = ?', rest, o.escrow, o.id);
+    else this.sql.exec('DELETE FROM orders WHERE id = ?', o.id);
+  }
+
+  // The bots fill a resting order once the price has crossed it: a buy when they sell at or under its price, a sell when
+  // they buy at or over it. Checked lazily, tick by tick since the last check, whenever someone looks or trades. Where
+  // it got to is saved (at most every SETTLE_SAVE_SECONDS), so a restart goes on from there instead of from the oldest
+  // order; a stretch of more than MAX_SETTLE_TICKS ticks is looked at in coarser steps.
+  settle(now) {
+    const seed = this.marketSeed();
+    const open = this.sql.exec('SELECT id, name, side, price, qty, escrow, at FROM orders ORDER BY id').toArray();
+    if (open.length) {
+      const from = Math.max(this.settledAt, Math.min(...open.map(o => o.at)));
+      const up = Math.exp(M.HALF_SPREAD), down = Math.exp(-M.HALF_SPREAD);
+      // the cached pushes start MARKET_HISTORY ago; a walk from further back needs the ones from its own time
+      const pushes = from - M.IMPACT_MEMORY >= Date.now() / 1000 - MARKET_HISTORY - M.IMPACT_MEMORY ? this.marketPushes()
+        : this.sql.exec('SELECT at, push FROM trades WHERE push != 0 AND at > ? ORDER BY at, id', from - M.IMPACT_MEMORY).toArray().map(r => [r.at, r.push]);
+      let left = open;
+      M.walk(seed, pushes, from, now, (t, p) => {
+        left = left.filter(o => {
+          if (o.at > t || (o.side === 'buy' ? p * up > o.price : p * down < o.price)) return true;
+          this.fillResting(o, o.qty, t, '');
+          return false;
+        });
+        return left.length > 0;
+      }, Math.ceil((now - from) / M.TICK / MAX_SETTLE_TICKS));
+      if (now - this.settledSaved >= SETTLE_SAVE_SECONDS) {
+        this.sql.exec('UPDATE market SET settled_at = ? WHERE id = 1', now);
+        this.settledSaved = now;
+      }
+    }
+    this.settledAt = now;  // with no orders open there is nothing to check: a new order starts from when it was placed
+  }
+
+  // A taker's order: { side, qty } at the market, { side, qty, price } with a limit (what doesn't fill rests in the book),
+  // or { side: 'buy', spend } to buy for that much money. Fills against other people's resting orders and the bots, best
+  // price first, and a walk through the bots pushes the price.
+  placeOrder(who, data) {
+    const ok = n => Number.isInteger(n) && n > 0 && n <= MAX_AMOUNT;
+    const buy = data.side === 'buy', limit = data.price ?? null, bySpend = buy && limit === null && data.spend !== undefined;
+    if ((!buy && data.side !== 'sell') || !(bySpend ? ok(data.spend) && data.qty === undefined : ok(data.qty))
+      || (limit !== null && !(Number.isInteger(limit) && limit >= 1 && limit <= MAX_PRICE))) return json(400, { error: 'bad order' });
+    const now = Date.now() / 1000;
+    this.settle(now);
+    const w = this.wallet(who), mid = this.price(now);
+    const makers = this.sql.exec(`SELECT id, name, side, price, qty, escrow, at FROM orders WHERE side = ? AND name != ?
+      ORDER BY price ${buy ? 'ASC' : 'DESC'}, id`, buy ? 'sell' : 'buy', who).toArray();
+    const bots = M.ladder(mid, buy ? 'ask' : 'bid', M.MAX_LEVELS);
+    const atLeastAsGood = (a, b) => buy ? a <= b : a >= b;  // price a is as good as b, or better, for this taker
+    const fills = [];
+    let want = bySpend ? Infinity : data.qty, budget = bySpend ? data.spend : Infinity;
+    for (let i = 0, j = 0; want > 0;) {
+      const m = makers[i], b = bots[j], fromMaker = !!m && (!b || atLeastAsGood(m.price, b.price)), src = fromMaker ? m : b;
+      if (!src || (limit !== null && !atLeastAsGood(src.price, limit))) break;
+      const q = Math.min(want, src.qty, bySpend ? Math.floor(budget * 1000 / src.price) : Infinity);
+      if (q <= 0) break;
+      fills.push({ price: src.price, qty: q, maker: fromMaker ? m : null });
+      want -= q;
+      budget -= M.costUp(src.price, q);
+      if (q < src.qty) break;
+      if (fromMaker) i++; else j++;
+    }
+    const filled = fills.reduce((sum, f) => sum + f.qty, 0);
+    const rest = limit === null ? 0 : data.qty - filled;
+    if (limit === null && !bySpend && filled < data.qty) return json(409, { error: 'too big' });
+    if (!filled && !rest) return json(409, { error: 'too small' });
+    const cost = fills.reduce((sum, f) => sum + (buy ? M.costUp(f.price, f.qty) : M.costDown(f.price, f.qty)), 0);
+    const escrow = rest && buy ? M.costUp(limit, rest) : 0;
+    if (buy ? cost + escrow > w.money : data.qty > w.smk) return json(409, { error: buy ? 'not enough money' : 'not enough smk' });
+    if (rest && this.sql.exec('SELECT COUNT(*) AS n FROM orders WHERE name = ?', who).toArray()[0].n >= MAX_ORDERS)
+      return json(409, { error: 'too many orders' });
+
+    let botQty = 0, botCost = 0, last = 0;
+    for (const f of fills) {
+      if (f.maker) this.fillResting(f.maker, f.qty, now, who);
+      else { botQty += f.qty; botCost += f.price * f.qty; last = f.price; }
+    }
+    // the price moves part of the way to the last level the walk reached; see IMPACT_SHARE
+    if (botQty) this.trade(now, Math.round(botCost / botQty), botQty, data.side, buy ? who : '', buy ? '' : who, M.IMPACT_SHARE * Math.log(last / mid));
+    if (buy) this.move(who, -(cost + escrow), filled);
+    else this.move(who, cost, -data.qty);  // a resting rest holds its SMK
+    let id = null;
+    if (rest) {
+      this.sql.exec('INSERT INTO orders (name, side, price, qty, escrow, at) VALUES (?, ?, ?, ?, ?, ?)', who, data.side, limit, rest, escrow, now);
+      id = this.sql.exec('SELECT last_insert_rowid() AS id').toArray()[0].id;
+    }
+    return json(200, { filled, cost, rest, id, price: this.price(now) });
+  }
+
+  // { id } or { id: 'all' }: what has filled stays filled, the rest goes back to the wallet
+  cancel(who, data) {
+    const all = data.id === 'all';
+    if (!all && !(Number.isInteger(data.id) && data.id > 0)) return json(400, { error: 'bad order' });
+    this.settle(Date.now() / 1000);
+    const rows = this.sql.exec(`SELECT id, side, qty, escrow FROM orders WHERE name = ?${all ? '' : ' AND id = ?'}`, who, ...(all ? [] : [data.id])).toArray();
+    if (!rows.length && !all) return json(404, { error: 'no such order' });
+    for (const o of rows) {
+      this.move(who, o.side === 'buy' ? o.escrow : 0, o.side === 'sell' ? o.qty : 0);
+      this.sql.exec('DELETE FROM orders WHERE id = ?', o.id);
+    }
+    return json(200, { cancelled: rows.length });
+  }
+
+  businessOf(who, now) {
+    const b = this.sql.exec('SELECT invested, paid_at FROM business WHERE name = ?', who).toArray()[0];
+    if (!b) return { invested: 0, paid_at: now, pending: 0 };
+    return { ...b, pending: earned(b, now) };
+  }
+
+  // pays out what the business has earned in whole cents; the fraction of a cent keeps counting
+  collect(who, now) {
+    const b = this.businessOf(who, now);
+    if (!b.pending) return 0;
+    this.sql.exec('UPDATE business SET paid_at = ? WHERE name = ?', b.paid_at + b.pending * 86400 / (b.invested * BUSINESS_RATE), who);
+    this.move(who, b.pending, 0);
+    return b.pending;
+  }
+
+  // the economy's writes; returns the response
+  economy(path, who, data) {
+    const now = Date.now() / 1000;
+    const amount = data.amount;
+    const badAmount = !(Number.isInteger(amount) && amount > 0 && amount <= MAX_AMOUNT);
+    if (path === '/api/order') return this.placeOrder(who, data);
+    if (path === '/api/cancel') return this.cancel(who, data);
+    const w = this.wallet(who);
+    if (path === '/api/give') {  // a gift shows in the chat, so a mute stops it like it stops say and poke
+      const muted = this.mutedFor(who);
+      if (muted) return muted;
+      const to = String(data.to ?? '').toLowerCase(), smk = data.currency === 'smk';
+      if ((!smk && data.currency !== 'money') || badAmount) return json(400, { error: 'bad amount' });
+      if (to === who) return json(400, { error: 'that is you' });
+      if (!this.sql.exec('SELECT 1 FROM users WHERE name = ?', to).toArray().length) return json(404, { error: 'no such user' });
+      if (amount > (smk ? w.smk : w.money)) return json(409, { error: smk ? 'not enough smk' : 'not enough money' });
+      this.move(who, smk ? 0 : -amount, smk ? -amount : 0);
+      this.move(to, smk ? 0 : amount, smk ? amount : 0);
+      this.addEvent(who, 'give', `${to} ${data.currency} ${amount}`);
+      return json(200, { given: amount });
+    }
+    if (path === '/api/payday') {
+      const day = this.localDay(now * 1000);
+      if (w.payday === day) return json(409, { error: 'paid already' });
+      if (this.faucetLeft(day) < PAYDAY) return json(409, { error: 'faucet dry' });
+      this.faucetPay(day, PAYDAY);
+      this.sql.exec('UPDATE wallets SET money = money + ?, payday = ? WHERE name = ?', PAYDAY, day, who);
+      return json(200, { paid: PAYDAY });
+    }
+    if (path === '/api/invest') {
+      if (badAmount) return json(400, { error: 'bad amount' });
+      if (amount > w.money) return json(409, { error: 'not enough money' });
+      const paid = this.collect(who, now);  // what it earned so far at the old size
+      this.move(who, -amount, 0);
+      // the clock starts again at the new size: what the old size earned under a cent is lost, not paid at the new one
+      this.sql.exec(`INSERT INTO business (name, invested, paid_at) VALUES (?, ?, ?)
+        ON CONFLICT (name) DO UPDATE SET invested = invested + excluded.invested, paid_at = excluded.paid_at`, who, amount, now);
+      return json(200, { invested: amount, paid });
+    }
+    if (path === '/api/collect') return json(200, { paid: this.collect(who, now) });
+    // '/api/ads/watched': ads.html plays an ad for AD_SECONDS, so a payout sooner than that after the last one is refused
+    if (now - w.last_ad < AD_SECONDS) return json(429, { error: 'watch the whole ad' });
+    const day = this.localDay(now * 1000);
+    if (this.faucetLeft(day) < AD_PAY) return json(409, { error: 'faucet dry' });
+    this.faucetPay(day, AD_PAY);
+    this.sql.exec('UPDATE wallets SET money = money + ?, last_ad = ? WHERE name = ?', AD_PAY, now, who);
+    return json(200, { paid: AD_PAY });
+  }
+
+  // GET /api/market: everything the page needs to draw the market itself (the seed and the pushes give it the price at
+  // any moment), the book of resting orders, the latest trades, the richest, and the caller's own wallet.
+  // price is the mid the bots quote around; last, the last trade, is what SMK are worth
+  marketView(who) {
+    const now = Date.now() / 1000;
+    this.settle(now);
+    const price = this.price(now), pushes = this.marketPushes();
+    const tape = this.sql.exec('SELECT id, at, price, qty, side, buyer, seller FROM trades ORDER BY id DESC LIMIT 20').toArray();
+    const last = M.lastPrice(this.marketSeed(), pushes, now, tape.toReversed()).price;  // lastPrice wants the oldest first
+    const book = side => this.sql.exec(`SELECT price, SUM(qty) AS qty, COUNT(*) AS n FROM orders WHERE side = ?
+      GROUP BY price ORDER BY price ${side === 'buy' ? 'DESC' : 'ASC'} LIMIT 10`, side).toArray();
+    const held = {};
+    for (const o of this.sql.exec('SELECT name, side, SUM(qty) AS qty, SUM(escrow) AS escrow FROM orders GROUP BY name, side')) {
+      const h = held[o.name] ??= { money: 0, smk: 0 };
+      if (o.side === 'buy') h.money += o.escrow; else h.smk += o.qty;
+    }
+    // a cigarette business counts at what went into it, plus what it has earned and not paid out yet
+    const biz = {};
+    for (const b of this.sql.exec('SELECT name, invested, paid_at FROM business'))
+      biz[b.name] = b.invested + earned(b, now);
+    const rich = this.sql.exec('SELECT name, money, smk FROM wallets').toArray().map(w => {
+      const money = w.money + (held[w.name]?.money ?? 0), smk = w.smk + (held[w.name]?.smk ?? 0), business = biz[w.name] ?? 0;
+      return { name: w.name, money, smk, business, worth: money + M.costDown(last, smk) + business };
+    }).sort((a, b) => b.worth - a.worth || (a.name < b.name ? -1 : 1)).slice(0, 10);
+    let me = null;
+    if (who) {
+      const w = this.wallet(who), b = this.businessOf(who, now);
+      me = {
+        name: who, money: w.money, smk: w.smk, held: held[who] ?? { money: 0, smk: 0 },
+        payday: w.payday !== this.localDay(now * 1000) && this.faucetLeft(this.localDay(now * 1000)) >= PAYDAY,
+        business: { invested: b.invested, pending: b.pending },
+        orders: this.sql.exec('SELECT id, side, price, qty, at FROM orders WHERE name = ? ORDER BY id', who).toArray(),
+        trades: this.sql.exec('SELECT id, at, price, qty, side, buyer, seller FROM trades WHERE buyer = ? OR seller = ? ORDER BY id DESC LIMIT 20', who, who).toArray(),
+      };
+    }
+    return {
+      now, seed: this.marketSeed(), pushes, price, last, me, rich, tape,
+      bids: book('buy'), asks: book('sell'),
+      rate: BUSINESS_RATE, payday: PAYDAY, ad: { pay: AD_PAY, seconds: AD_SECONDS },
+      faucet: { day: FAUCET_PER_DAY, left: this.faucetLeft(this.localDay(now * 1000)) },
+    };
   }
 
   sessionName(tokenHash) {
@@ -341,6 +717,12 @@ export class Smoke extends DurableObject {
     return withCookie(json(200, { ...this.snapshot(), pin: !claimed || !!saved, admin }), cookie(fresh, SESSION_SECONDS));
   }
 
+  // the refusal for someone muted right now, or null
+  mutedFor(who) {
+    const left = (this.sql.exec('SELECT until FROM mutes WHERE name = ?', who).toArray()[0]?.until ?? 0) - Date.now() / 1000;
+    return left > 0 ? json(403, { error: 'muted', seconds: Math.ceil(left) }) : null;
+  }
+
   // what admins can do to others; returns the error, or null when it worked
   moderate(path, who, data) {
     if (!ADMINS.includes(who)) return json(403, { error: 'admins only' });
@@ -354,7 +736,9 @@ export class Smoke extends DurableObject {
       return null;
     }
     // the chat keeps what they said, and a mute outlives the removal, so coming back doesn't end it
-    for (const table of ['users', 'pins', 'sessions', 'link_codes', 'seen']) this.sql.exec(`DELETE FROM ${table} WHERE name = ?`, to);
+    // their wallet goes with them, and so does what their open orders held: it is part of the wallet, not given back
+    for (const table of ['users', 'pins', 'sessions', 'link_codes', 'seen', 'bets', 'wallets', 'business', 'orders'])
+      this.sql.exec(`DELETE FROM ${table} WHERE name = ?`, to);
     this.sql.exec("DELETE FROM events WHERE who = ? AND kind = 'rsvp'", to);
     this.sessions.clear();
     this.lastSeen.delete(to);
@@ -375,8 +759,8 @@ export class Smoke extends DurableObject {
       return json(200, { code, expires_in: LINK_SECONDS });
     }
     if (path === '/api/say' || path === '/api/poke' || path === '/api/wall') {
-      const left = (this.sql.exec('SELECT until FROM mutes WHERE name = ?', who).toArray()[0]?.until ?? 0) - Date.now() / 1000;
-      if (left > 0) return json(403, { error: 'muted', seconds: Math.ceil(left) });
+      const muted = this.mutedFor(who);
+      if (muted) return muted;
     }
     if (path === '/api/wall') {
       const cells = typeof data.cells === 'string' ? data.cells : '';
@@ -396,6 +780,13 @@ export class Smoke extends DurableObject {
       const to = String(data.to ?? '').toLowerCase();
       if (!NAME.test(to)) return json(400, { error: 'bad name' });
       this.addEvent(who, 'poke', to);
+    } else if (path === '/api/bet') {
+      if (!Number.isInteger(data.cigs) || data.cigs < 0 || data.cigs > MAX_BET) return json(400, { error: 'bad bet' });
+      this.bet(who, data.cigs);
+    } else if (path === '/api/draw') {  // before the break starts; drawing early changes nobody's chances
+      const { bets } = this.snapshot().pot;
+      if (!Object.hasOwn(bets, who) || Object.keys(bets).length < 2) return json(409, { error: 'pot not ready' });
+      this.draw(true);
     } else if (path === '/api/mute' || path === '/api/remove') {
       const error = this.moderate(path, who, data);
       if (error) return error;
@@ -413,6 +804,7 @@ export class Smoke extends DurableObject {
         return this.openSocket(this.sessionName(tokenHash));  // the name is fixed for the socket's life; the page reconnects after login
       }
       if (url.pathname === '/api/wall') return json(200, this.wallSnapshot());  // guests may look
+      if (url.pathname === '/api/market') return json(200, this.marketView(this.sessionName(tokenHash)));  // so may they here
       if (url.pathname !== '/api/state') return json(404, { error: 'not found' });
       if (this.checkIn(this.sessionName(tokenHash), url.searchParams)) this.broadcast();
       return json(200, this.snapshot());
@@ -449,6 +841,14 @@ export class Smoke extends DurableObject {
       if (!PIN.test(pin)) return json(400, { error: 'a PIN is 4 digits' });
       this.savePin(who, await hashPin(who, pin));
       return json(200, { pin: true });
+    }
+    if (ECONOMY.includes(url.pathname)) {
+      const res = this.economy(url.pathname, who, data);
+      if (res.ok) {
+        if (url.pathname === '/api/give') this.broadcast();  // it is in the chat
+        this.ping();
+      }
+      return res;
     }
     const res = this.apply(url.pathname, who, data);
     if (res.ok && url.pathname !== '/api/link' && url.pathname !== '/api/wall') this.broadcast();  // paint sends its own

@@ -13,11 +13,24 @@ break ends, the list starts fresh.
   message without leaving the prompt
 - **Live crew**: `poke`, `summon`, and presence that shows who is typing, away or running which command, pushed over
   WebSockets (with polling as a fallback)
+- **The pot**: `bet <0-20>` puts cigarettes on the next break, one cigarette is one ticket, and one winner takes them all
+  when the break starts (or sooner, with `draw`)
 - **Logins**: `login <name>` with a 4-digit PIN, `link` for a one-time code to log in on another device, and a session
   cookie that lasts up to 400 days
 - **Admins**: `mute <name> <1|5|15>` and `remove <name>`, for the names in `ADMINS`
+- **Smoke economy**: a wallet starts empty. `payday` pays 100 a day, `give <name> <amount> [money|smk]`
+  passes money or SMK on, `invest` puts money into a cigarette business that pays 10% of it a day (`collect`), and `ads`
+  pays 10 money per ad watched to the end. Payday and ads share one budget of 2,000 a day for the whole crew, so
+  throwaway names can't print money
+- **SMK market**: `market [1m|5m|15m|30m|1h|4h|1d]` draws live candles, the book and the tape. `buy` / `sell` trade SMK at the market
+  or with a limit (`buy 2 @ 95`), `orders`, `cancel`, `trades`, `wallet` and `rich` (worth counts money, SMK at the last trade, open orders and the cigarette business). The price is a formula of the time
+  (`cmds/market-engine.js`): very volatile, with news jumps, and pushed by big trades. So any moment of its history can
+  be worked out again, and the page draws the chart itself. Bots always quote around it; the crew's resting orders fill
+  first. The worker only: `serve.py` has no economy
 - **Balcony wall**: `wall` turns the whole terminal into one drawing board the crew shares live. Nothing wipes it:
   what you paint stays until someone paints over it
+- **Catchphrase of the day**: one piece of filthy slang and what it means, under the title bar. The same for the whole
+  crew, a new one every day, not safe for work. `catchphrase` prints it. Add more as `catchphrase.<n>` in `i18n/strings.csv`
 - **Notifications**: `notify` turns on browser notifications for pokes, chat and breaks
 - **Command packs**: games, fake devops tools, visual effects, a balcony weather forecast and release notes
 - **Localisation**: every phrase lives in `i18n/strings.csv`, ready for more languages
@@ -29,11 +42,13 @@ Type `help` on the page for the full list. Some commands are hidden on purpose.
 | Path | What it is |
 | --- | --- |
 | `index.html` | The whole page: styles, the terminal, the core commands and the client for the API |
-| `cmds/*.js` | Command packs loaded after the page: `games`, `devops`, `fx`, `weather`, `wall`, `news` |
+| `cmds/*.js` | Command packs loaded after the page: `games`, `devops`, `fx`, `weather`, `wall`, `pot`, `news`, `market`, `catchphrase` |
+| `cmds/market-engine.js` | The SMK price formula, the bots' ladder and the candles, shared by the worker and the page |
+| `ads.html` | The ad network: watch an ad, get 10 money |
 | `i18n/strings.csv` | Every string the page shows, one column per language |
 | `i18n/sync-csv.mjs` | Checks the strings file against the code and refreshes its `file` and `line` columns |
 | `worker/index.js` | The API on Cloudflare Workers: one Durable Object (`Smoke`) with SQLite storage |
-| `worker/*.test.mjs` | Tests for logins, admin actions, live updates and the wall |
+| `worker/*.test.mjs` | Tests for logins, admin actions, live updates, the wall, the pot and the market |
 | `serve.py` | A small local server with the same core API, stored in `smoke.db` |
 | `wrangler.jsonc` | Cloudflare Workers configuration |
 | `.assetsignore` | Keeps everything but the page, the command packs and the strings out of the deployed assets |
@@ -76,6 +91,8 @@ node --check worker/index.js
 node worker/login.test.mjs
 node worker/live.test.mjs
 node worker/wall.test.mjs
+node worker/pot.test.mjs
+node worker/market.test.mjs
 python3 -m py_compile serve.py
 node i18n/sync-csv.mjs
 npx -y wrangler@4.31.0 deploy --dry-run --outdir dist
