@@ -95,10 +95,12 @@ assert.deepEqual([r.status, r.error], [403, 'muted']);
 now += 61000;
 assert.equal((await post('/api/wall', dan, { cells: at(5, 5) + '1' })).status, 200, 'and can again once the mute is over');
 
-// drawing doesn't eat the chat's limit (20 a minute), and has a bigger one of its own
+// drawing doesn't eat the chat's limit (60 a minute), and has a bigger one of its own
 now += 61000;
 for (let i = 0; i < 100; i++) assert.equal((await post('/api/wall', alex, { cells: at(i % 80, 10) + '3' }, '9.9.9.9')).status, 200);
 assert.equal((await post('/api/say', alex, { text: 'nice wall' }, '9.9.9.9')).status, 200);
+for (let i = 1; i < 60; i++) assert.equal((await post('/api/say', alex, { text: 'more ' + i }, '9.9.9.9')).status, 200);
+assert.equal((await post('/api/say', alex, { text: 'too much' }, '9.9.9.9')).status, 429, '60 a minute');
 for (let i = 100; i < 600; i++) await post('/api/wall', alex, { cells: at(i % 80, 11) + '3' }, '9.9.9.9');
 assert.equal((await post('/api/wall', alex, { cells: at(0, 12) + '3' }, '9.9.9.9')).status, 429, '600 a minute');
 assert.equal((await post('/api/wall', alex, { cells: at(0, 12) + '3' }, '8.8.8.8')).status, 200, 'per IP');

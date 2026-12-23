@@ -68,10 +68,14 @@
     .status .clock { color: var(--yellow); }
     .status .crew { order: 1; flex: 1 1 100%; white-space: normal; color: var(--cyan); border-top: 1px solid rgba(255,255,255,.06); }
 
-    /* the chat window: beside the terminal, or over it where there is no room for both */
-    .chat { display: none; }
-    .chatting .chat { display: flex; }
-    .chat .bar .title { margin-right: 13px; }
+    /* the chat: it turns the whole terminal into the chat window, the way the wall does */
+    .chat { display: none; flex: 1; min-height: 0; flex-direction: column; }
+    .chatting > .out, .chatting > .prompt { display: none; }
+    .chatting > .chat { display: flex; }
+    .chat-bar { display: flex; align-items: center; justify-content: space-between; padding: .5rem .9rem; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 12px; }
+    .chat-bar button { font: inherit; line-height: 1.4; color: var(--fg); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 6px; padding: .1rem .5rem; cursor: pointer; }
+    .chat-bar button:hover { background: rgba(255,255,255,.13); }
+    .chat-bar button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
     .chat .out:empty::before { content: attr(data-empty); color: var(--dim); }
     .chat-note { padding: .25rem 1.1rem; font-size: 12px; }
     .chat-note:empty { padding: 0; }
@@ -82,13 +86,6 @@
     }
     #chatBox::placeholder { color: var(--dim); opacity: 1; }
     #chatBox:focus { border-color: var(--orange); }
-    @media (min-width: 901px) {
-      main.chatting { width: min(calc(860px + 21rem), 100%); grid-template-columns: minmax(0, 1fr) 20rem; }
-      .chatting .chips { grid-column: 1 / -1; }
-      .chatting .win.max { right: 21.75rem; }
-      .chatting .win.max ~ .chat { position: fixed; inset: .75rem .75rem .75rem auto; width: 20rem; height: auto; z-index: 5; }
-    }
-    @media (max-width: 900px) { .chat { position: fixed; inset: .75rem; height: auto; z-index: 6; background: var(--bg); } }
 
     .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
     .chips button, .dock {
@@ -131,6 +128,18 @@
 
       <div class="out" id="out" role="log" aria-live="polite"></div>
 
+      <div class="chat" id="chat">
+        <div class="chat-bar">
+          <b class="o">💬 <span data-i18n="chat.title"></span></b>
+          <button type="button" id="chatClose" data-i18n="chat.close"></button>
+        </div>
+        <div class="out" id="chatLog" role="log" aria-live="polite"></div>
+        <div class="chat-note" id="chatNote" role="status"></div>
+        <form class="prompt" id="chatForm">
+          <input id="chatBox" maxlength="200" autocomplete="off" data-i18n-label="chat.placeholder">
+        </form>
+      </div>
+
       <div class="prompt">
         <label for="cmd" class="ps" id="ps"></label>
         <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" disabled>
@@ -143,18 +152,6 @@
         <span class="clock" id="clock"></span>
         <span class="crew" id="crew"></span>
       </div>
-    </section>
-
-    <section class="win chat" id="chat" data-i18n-label="chat.title">
-      <div class="bar">
-        <div class="lights"><button class="r" id="chatClose" type="button" data-i18n-label="window.close"></button></div>
-        <div class="title" data-i18n="chat.title"></div>
-      </div>
-      <div class="out" id="chatLog" role="log" aria-live="polite"></div>
-      <div class="chat-note" id="chatNote" role="status"></div>
-      <form class="prompt" id="chatForm">
-        <input id="chatBox" maxlength="200" autocomplete="off" data-i18n-label="chat.placeholder">
-      </form>
     </section>
 
     <nav class="chips" data-i18n-label="window.quick-commands">
@@ -419,7 +416,7 @@
       const x = state.presence[p];
       if (!x) return tr('presence.not-seen');
       if (!isHere(x)) return tr('presence.seen', { ago: since(agoOf(x)) });
-      if (x.doing) return doingText(x.doing);
+      if (x.doing && !(x.doing === 'chat' && x.typing)) return doingText(x.doing);  // in the chat, typing is the news
       if (x.typing) return tr('presence.typing');
       return x.away ? tr('presence.away') : tr('presence.online');
     }
@@ -516,11 +513,11 @@
       document.title = missed ? `(${missed}) ${latest}` : document.hidden ? tr('title.hidden', { time: nextBreak().label }) : TITLE;
     }
 
-    // ---------- chat window: `chat` opens it, its red light or Esc closes it ----------
+    // ---------- chat window: `chat` turns the whole terminal into it, like `wall`; Esc or the red light leaves ----------
     const MAX_CHAT = 200;
-    const main = document.querySelector('main'), chatLog = $('chatLog'), chatBox = $('chatBox');
+    const chatLog = $('chatLog'), chatBox = $('chatBox');
     const chat = [];  // the messages in the window, oldest first; it fills while closed too, and survives a reload
-    const chatOpen = () => main.classList.contains('chatting');
+    const chatOpen = () => win.classList.contains('chatting');
     const chatNote = (html = '') => { $('chatNote').innerHTML = html; };  // why a message was not sent
     chatBox.placeholder = tr('chat.placeholder');
     chatLog.dataset.empty = tr('chat.silence');
@@ -537,18 +534,24 @@
     }
     function clearChat() { chat.length = 0; chatLog.innerHTML = ''; }
 
-    function openChat(focus = false) {
-      main.classList.add('chatting');
+    let leftChat = null, wasMax = false;
+    // resolves when the chat is left: until then the `chat` command is still running, so the crew sees who is in it
+    function openChat() {
+      wasMax = win.classList.contains('max');
+      win.classList.add('max', 'chatting');
       chatLog.scrollTop = chatLog.scrollHeight;
-      if (focus) chatBox.focus();
+      chatBox.focus();
+      return new Promise(res => { leftChat = res; });
     }
     function closeChat() {
-      main.classList.remove('chatting');
+      if (!chatOpen()) return;
+      win.classList.remove('chatting');
+      if (!wasMax) win.classList.remove('max');
       chatNote();
-      cmd.focus();
+      out.scrollTop = out.scrollHeight;  // what was printed meanwhile could not scroll a hidden terminal
+      leftChat();
     }
-    // the terminal takes the focus back when a command ends or asks something, but not from someone typing in the chat
-    const focusCmd = () => { if (document.activeElement !== chatBox) cmd.focus(); };
+    const focusInput = () => (chatOpen() ? chatBox : cmd).focus();
 
     $('chatForm').addEventListener('submit', async e => {
       e.preventDefault();
@@ -563,9 +566,8 @@
         chatNote(err.nudge ? span('y', esc(err.message)) : span('r', tr('chat.failed', { error: esc(err.message) })));
       }
     });
-    chatBox.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) closeChat(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) closeChat(); });
     $('chatClose').addEventListener('click', closeChat);
-    $('chat').addEventListener('click', e => { if (!e.target.closest('button') && !getSelection().toString()) chatBox.focus(); });
 
     function applyState(s, quiet = false) {
       if (Array.isArray(s.breaks) && s.breaks.length && s.breaks.every(b => /^\d\d:\d\d$/.test(b))) BREAKS = s.breaks;
@@ -775,7 +777,7 @@
     function ask(question, secret = false) {  // secret: typed as dots, and not echoed
       print(`<span class="m">?</span> ${question}`);
       cmd.type = secret ? 'password' : 'text';
-      cmd.disabled = false; focusCmd();
+      cmd.disabled = false; cmd.focus();
       return new Promise(res => asking = res);
     }
     function answer(v) {
@@ -860,7 +862,7 @@
       } catch (err) {
         print(err.nudge ? `<span class="y">${esc(err.message)}</span>` : `<span class="r">${tr('run.segfault')}</span> ${esc(err.message || err)}`);
       } finally {
-        busy = false; asking = null; lastCmdEnd = Date.now(); cmd.disabled = false; focusCmd();
+        busy = false; asking = null; lastCmdEnd = Date.now(); cmd.disabled = false; cmd.focus();
       }
     }
 
@@ -874,6 +876,7 @@
     let hi = 0;
     cmd.addEventListener('keydown', e => {
       if (e.key === 'Enter') {
+        e.preventDefault();  // or, when `chat` moves the focus, this Enter would send the draft left in its box
         const v = cmd.value;
         cmd.value = '';
         if (asking) { print(`<span class="d">›</span> ${cmd.type === 'password' ? '•'.repeat(v.length) : esc(v)}`); answer(v); return; }
@@ -892,15 +895,15 @@
         if (match) { e.preventDefault(); cmd.value = match + (registry.find(c => c.names[0] === match)?.prefix ? ' ' : ''); }
       }
     });
-    win.addEventListener('click', e => { if (!e.target.closest('button') && !getSelection().toString()) cmd.focus(); });
+    win.addEventListener('click', e => { if (!e.target.closest('button') && !getSelection().toString()) focusInput(); });
     document.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('click', () => run(b.dataset.cmd)));
 
     // ---------- window chrome ----------
     function noExit() { shake(); return [`<span class="o">${tr('exit.none', { times: BREAKS.join(', ') })}</span>`]; }
-    $('close').addEventListener('click', () => noExit().forEach(l => print(l)));
+    $('close').addEventListener('click', () => chatOpen() ? closeChat() : noExit().forEach(l => print(l)));
     $('maximise').addEventListener('click', () => win.classList.toggle('max'));
     $('minimise').addEventListener('click', () => { win.classList.add('min'); $('dock').hidden = false; $('dock').focus(); });
-    $('dock').addEventListener('click', () => { win.classList.remove('min'); $('dock').hidden = true; cmd.focus(); });
+    $('dock').addEventListener('click', () => { win.classList.remove('min'); $('dock').hidden = true; focusInput(); });
     document.addEventListener('visibilitychange', updateTabTitle);
 
     // ---------- core commands ----------
@@ -1003,14 +1006,13 @@
       if (!ctx.rawArgs) return [`${tr('common.usage')} <span class="c">say &lt;message&gt;</span>`];
       if (!state.online) return offline;
       if (!await ensureMe()) return [];
-      const s = await api('/api/say', { who: state.me, text: ctx.rawArgs });
-      openChat();  // the message shows up there, not a second time under the command
-      applyState(s);
+      applyState(await api('/api/say', { who: state.me, text: ctx.rawArgs }));
+      return [`<span class="g">${tr('say.sent')}</span> <span class="d">${tr('say.sent-hint', { cmd: span('c', 'chat') })}</span>`];  // not the message again
     }, { group: G, prefix: true, usage: 'say <message>', help: tr('help.say') });
     add('chat', async () => {
       if (!state.online) return offline;
       await ensureMe();  // a name to write with; Enter without one opens the window just to read
-      openChat(true);
+      await openChat();
     }, { group: G, help: tr('help.chat') });
     add('poke', async args => {
       if (!NAME.test(args)) return [`${tr('common.usage')} <span class="c">poke &lt;name&gt;</span> ${tr('poke.example', { cmd: 'poke dan' })}`];

@@ -227,7 +227,7 @@
   }
 
   function onKey(e) {
-    if (!open || e.ctrlKey || e.metaKey || e.target.closest?.('#chat')) return;  // typing in the chat window draws nothing
+    if (!open || e.ctrlKey || e.metaKey) return;
     const i = parseInt(colour === '0' ? lastColour : colour, 16);
     if (e.key === 'Escape' || e.key === 'q') close();
     else if (e.key === 'e') setColour(colour === '0' ? lastColour : '0');
