@@ -591,7 +591,18 @@
       if (chat.length > MAX_CHAT) { chat.shift(); chatLog.firstChild.remove(); }
       if (atEnd || e.who === state.me) chatLog.scrollTop = chatLog.scrollHeight;
     }
-    function clearChat() { chat.length = 0; chatLog.innerHTML = ''; }
+    function clearChat() { chat.length = 0; chatLog.innerHTML = ''; inTerminal = 0; }
+
+    let inTerminal = 0;  // id of the newest message the terminal has shown; those that came while the chat was open are later
+    let saying = false;  // while `say` sends: the line it was typed on already shows that message
+    // the last few messages after that id, in the terminal
+    function printRecentChat(after = 0) {
+      const recent = chat.filter(e => e.id > after).slice(-3);
+      if (!recent.length) return;
+      print(span('d', `── ${tr('boot.recent-chat')} ──`));
+      recent.forEach(printEvent);
+      inTerminal = chat.at(-1).id;
+    }
 
     let leftChat = null, wasMax = false;
     // resolves when the chat is left: until then the `chat` command is still running, so the crew sees who is in it
@@ -607,6 +618,7 @@
       win.classList.remove('chatting');
       if (!wasMax) win.classList.remove('max');
       chatNote();
+      printRecentChat(inTerminal);
       out.scrollTop = out.scrollHeight;  // what was printed meanwhile could not scroll a hidden terminal
       leftChat();
     }
@@ -639,12 +651,15 @@
       const lastChat = chat.at(-1)?.id || 0;
       if (s.pot) state.pot = s.pot;
       for (const e of state.events) {
-        if (e.kind === 'say' && e.id > lastChat) addChat(e);
+        if (e.kind === 'say' && e.id > lastChat) {
+          addChat(e);
+          if (!chatOpen()) inTerminal = e.id;
+        }
         if (e.id <= lastId) continue;
         lastId = e.id;
         if (quiet) continue;
-        // messages belong to the chat window; the terminal shows the others' only while that is closed
-        if (e.kind !== 'say' || (!chatOpen() && e.who !== state.me)) printEvent(e);
+        // while the chat is open its messages stay there; leaving it prints the last ones
+        if (e.kind !== 'say' || (!chatOpen() && !(saying && e.who === state.me))) printEvent(e);
         notifyEvent(e);
         if (document.hidden && (e.who !== state.me || e.kind === 'draw')) { missed++; latest = eventText(e); }
       }
@@ -1066,7 +1081,9 @@
       if (!ctx.rawArgs) return [`${tr('common.usage')} <span class="c">say &lt;message&gt;</span>`];
       if (!state.online) return offline;
       if (!await ensureMe()) return [];
-      applyState(await api('/api/say', { who: state.me, text: ctx.rawArgs }));
+      saying = true;
+      try { applyState(await api('/api/say', { who: state.me, text: ctx.rawArgs })); }
+      finally { saying = false; }
       return [`<span class="g">${tr('say.sent')}</span> <span class="d">${tr('say.sent-hint', { cmd: span('c', 'chat') })}</span>`];  // not the message again
     }, { group: G, prefix: true, usage: 'say <message>', help: tr('help.say') });
     add('chat', async () => {
@@ -1180,7 +1197,7 @@
       if (!ready) return;  // never overwrite a session with a half-played intro
       SB.endSpin?.();  // nor save a half-played draw: this prints its result
       const html = [...out.children].slice(-MAX_LINES).map(l => l.outerHTML).join('');
-      try { localStorage.setItem('sb-session', JSON.stringify({ html, hist: hist.slice(-MAX_HIST), lastId, chat })); } catch { }
+      try { localStorage.setItem('sb-session', JSON.stringify({ html, hist: hist.slice(-MAX_HIST), lastId, chat, inTerminal })); } catch { }
     }
     // returns whether there was a screen to restore; after `clear` there is none, so the intro plays again
     function restoreSession() {
@@ -1192,6 +1209,8 @@
         if (!s.html) return false;
         out.innerHTML = s.html;
         lastId = s.lastId;
+        inTerminal = s.inTerminal ?? chat.at(-1)?.id ?? 0;
+        printRecentChat(inTerminal);  // the page was closed with the chat open
         out.scrollTop = out.scrollHeight;
         return true;
       } catch { return false; }
@@ -1255,8 +1274,7 @@
       }
       const b = nextBreak();
       await step(tr('boot.deploy') + ' ', b.now ? tr('boot.deploy-now') : tr(b.tomorrow ? 'boot.deploy-next-tomorrow' : 'boot.deploy-next', { time: b.label }), 'o', 800);
-      const said = state.events.filter(e => e.kind === 'say').slice(-3);
-      if (said.length) { print(); print(`<span class="d">── ${tr('boot.recent-chat')} ──</span>`); said.forEach(printEvent); }
+      if (chat.length) { print(); printRecentChat(); }
       print();
       print(`<span class="m">?</span> ${tr('boot.attend', { yes: '<span class="g">yes</span>', no: '<span class="r">no</span>', help: '<span class="c">help</span>' })}`);
       const logins = state.people.map(p => span('c', `login ${esc(p)}`)).join(' / ');
