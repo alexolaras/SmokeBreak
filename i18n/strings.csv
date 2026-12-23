@@ -1,305 +1,305 @@
 key,file,line,en
-window.terminal,index.html,119,Terminal
-window.close,index.html,122,Close
-window.minimise,index.html,123,Minimise
-window.maximise,index.html,124,Maximise
-window.title,index.html,126,summoning the crew
-mode.smoke,index.html,149,SMOKE
-mode.going,index.html,434,GOING ✓
-net.offline,index.html,150,○ offline
-net.live,index.html,688,● live
-net.reconnecting,index.html,691,○ reconnecting
-window.quick-commands,index.html,157,Quick commands
-title.hidden,index.html,572,smoke break: {time}?
-notify.break,index.html,392,🚬 {time}. balcony. now.
-notify.break-started,index.html,392,the break started
-notify.poked,index.html,550,👉 {who} poked you
-notify.going,index.html,552,🚬 {who} is going
-notify.going-body,index.html,552,{time} break
-notify.draw-body,index.html,546,come and watch.
-notify.unsupported,index.html,1072,this browser has no notifications. very focused of it.
-notify.off,index.html,1073,notifications off. you will miss things.
-notify.denied,index.html,1076,the browser said no.
-notify.denied-hint,index.html,1076,"allow notifications for this site (the icon left of the address), then try again."
-notify.on,index.html,1078,✓ notifications on
-notify.on-hint,index.html,1078,"pokes, chat and break time while this tab is in the background. keep the tab open."
-common.guest,index.html,278,guest
-common.you,index.html,559,you
-common.you-paren,index.html,504,(you)
-common.usage,index.html,1048,usage:
-common.try,index.html,1028,try: {cmd}
+window.terminal,index.html,120,Terminal
+window.close,index.html,123,Close
+window.minimise,index.html,124,Minimise
+window.maximise,index.html,125,Maximise
+window.title,index.html,127,summoning the crew
+mode.smoke,index.html,150,SMOKE
+mode.going,index.html,435,GOING ✓
+net.offline,index.html,151,○ offline
+net.live,index.html,687,● live
+net.reconnecting,index.html,690,○ reconnecting
+window.quick-commands,index.html,158,Quick commands
+title.hidden,index.html,573,smoke break: {time}?
+notify.break,index.html,393,🚬 {time}. balcony. now.
+notify.break-started,index.html,393,the break started
+notify.poked,index.html,551,👉 {who} poked you
+notify.going,index.html,553,🚬 {who} is going
+notify.going-body,index.html,553,{time} break
+notify.draw-body,index.html,547,come and watch.
+notify.unsupported,index.html,1071,this browser has no notifications. very focused of it.
+notify.off,index.html,1072,notifications off. you will miss things.
+notify.denied,index.html,1075,the browser said no.
+notify.denied-hint,index.html,1075,"allow notifications for this site (the icon left of the address), then try again."
+notify.on,index.html,1077,✓ notifications on
+notify.on-hint,index.html,1077,"pokes, chat and break time while this tab is in the background. keep the tab open."
+common.guest,index.html,279,guest
+common.you,index.html,560,you
+common.you-paren,index.html,505,(you)
+common.usage,index.html,1047,usage:
+common.try,index.html,1027,try: {cmd}
 common.see,cmds/devops.js,61,see: {cmd}
 common.ok,cmds/devops.js,215,ok
 common.done,cmds/devops.js,366,done
-progress.done,index.html,315,done
-countdown.now,index.html,340,NOW. GO 🏃 · {time}
-rsvp.going,index.html,404,✓ going
-rsvp.nope,index.html,404,✗ nope
-doing.lighter,index.html,407,looking for the lighter
-doing.vim,index.html,407,stuck in vim
-doing.quiz,index.html,407,taking the quiz
-doing.guess,index.html,407,guessing when dan shows up
-doing.slots,index.html,407,gambling 🎰
-doing.rps,index.html,407,playing rock paper scissors
-doing.8ball,index.html,407,consulting the 8-ball
-doing.claude,index.html,407,asking claude (brave)
-doing.roll,index.html,407,rolling dice
-doing.matrix,index.html,407,in the matrix
-doing.swarm,index.html,407,SWARMING
-doing.party,index.html,407,partying 🪩
-doing.fireworks,index.html,407,launching fireworks
-doing.snow,index.html,407,making it snow
-doing.ssh,index.html,407,ssh-ed into the balcony
-doing.deploy,index.html,407,deploying to the balcony
-doing.jira,index.html,407,in jira (send help)
-doing.standup,index.html,407,in a standup
-doing.npm,index.html,407,installing a lighter
-doing.top,index.html,407,watching processes
-doing.sudo,index.html,407,trying sudo (denied)
-doing.wall,index.html,407,drawing on the wall 🎨
-doing.bet,index.html,407,betting cigarettes 🎲
-doing.draw,index.html,407,drawing the pot 🎲
-doing.yes,index.html,407,saying yes
-doing.no,index.html,407,saying no (shame)
-doing.say,index.html,407,just said something
-doing.poke,index.html,407,poking someone
-doing.summon,index.html,407,summoning everyone
-doing.cough,index.html,407,coughing
-doing.excuse,index.html,407,writing an excuse
-doing.schedule,index.html,407,checking the schedule
-doing.theme,index.html,407,redecorating
-doing.login,index.html,407,just arrived 👋
-doing.status,index.html,407,checking who is going
-doing.help,index.html,407,reading the manual
-doing.weather,index.html,407,checking the sky
-doing.news,index.html,407,reading the release notes
-doing.changelog,index.html,407,reading the release notes
-doing.forecast,index.html,407,checking the sky
-doing.meteo,index.html,407,checking the sky
-doing.chat,index.html,407,reading the chat
-doing.git,index.html,407,fighting git
-presence.running,index.html,407,running {cmd}
-presence.not-seen,index.html,418,not seen yet
-presence.seen,index.html,419,seen {ago}
-presence.typing,index.html,421,typing…
-presence.away,index.html,422,away (other tab)
-presence.online,index.html,422,online
-time.just-now,index.html,408,just now
-time.minutes-ago,index.html,408,{n}m ago
-time.hours-ago,index.html,409,{n}h ago
-time.days-ago,index.html,409,{n}d ago
+progress.done,index.html,316,done
+countdown.now,index.html,341,NOW. GO 🏃 · {time}
+rsvp.going,index.html,405,✓ going
+rsvp.nope,index.html,405,✗ nope
+doing.lighter,index.html,408,looking for the lighter
+doing.vim,index.html,408,stuck in vim
+doing.quiz,index.html,408,taking the quiz
+doing.guess,index.html,408,guessing when dan shows up
+doing.slots,index.html,408,gambling 🎰
+doing.rps,index.html,408,playing rock paper scissors
+doing.8ball,index.html,408,consulting the 8-ball
+doing.claude,index.html,408,asking claude (brave)
+doing.roll,index.html,408,rolling dice
+doing.matrix,index.html,408,in the matrix
+doing.swarm,index.html,408,SWARMING
+doing.party,index.html,408,partying 🪩
+doing.fireworks,index.html,408,launching fireworks
+doing.snow,index.html,408,making it snow
+doing.ssh,index.html,408,ssh-ed into the balcony
+doing.deploy,index.html,408,deploying to the balcony
+doing.jira,index.html,408,in jira (send help)
+doing.standup,index.html,408,in a standup
+doing.npm,index.html,408,installing a lighter
+doing.top,index.html,408,watching processes
+doing.sudo,index.html,408,trying sudo (denied)
+doing.wall,index.html,408,drawing on the wall 🎨
+doing.bet,index.html,408,betting cigarettes 🎲
+doing.draw,index.html,408,drawing the pot 🎲
+doing.yes,index.html,408,saying yes
+doing.no,index.html,408,saying no (shame)
+doing.say,index.html,408,just said something
+doing.poke,index.html,408,poking someone
+doing.summon,index.html,408,summoning everyone
+doing.cough,index.html,408,coughing
+doing.excuse,index.html,408,writing an excuse
+doing.schedule,index.html,408,checking the schedule
+doing.theme,index.html,408,redecorating
+doing.login,index.html,408,just arrived 👋
+doing.status,index.html,408,checking who is going
+doing.help,index.html,408,reading the manual
+doing.weather,index.html,408,checking the sky
+doing.news,index.html,408,reading the release notes
+doing.changelog,index.html,408,reading the release notes
+doing.forecast,index.html,408,checking the sky
+doing.meteo,index.html,408,checking the sky
+doing.chat,index.html,408,reading the chat
+doing.git,index.html,408,fighting git
+presence.running,index.html,408,running {cmd}
+presence.not-seen,index.html,419,not seen yet
+presence.seen,index.html,420,seen {ago}
+presence.typing,index.html,422,typing…
+presence.away,index.html,423,away (other tab)
+presence.online,index.html,423,online
+time.just-now,index.html,409,just now
+time.minutes-ago,index.html,409,{n}m ago
+time.hours-ago,index.html,410,{n}h ago
+time.days-ago,index.html,410,{n}d ago
 time.duration-m,cmds/devops.js,21,{m}m
 time.duration-hm,cmds/devops.js,21,{h}h {m}m
-event.going,index.html,470,{who} is going
-event.said-no,index.html,470,{who} said no
-event.shame,index.html,470,(shame)
-event.poked,index.html,474,{who} poked {target}
-event.poked-you,index.html,474,← you. {time}.
-event.muted,index.html,560,{who} muted {target} for {min} min
-event.muted-you,index.html,479,← you. {reason} time left: {left}
-event.removed,index.html,561,{who} removed {target} from the crew
-event.removed-you,index.html,479,← you. this browser is logged out.
-event.bet,index.html,483,{who} bets {n} 🚬
-event.bet-back,index.html,483,{who} took their bet back
-event.draw,index.html,566,the pot is drawn. who won?
-draw.not-ready,index.html,448,a draw needs a bet from you and from at least one other person.
-draw.alone,index.html,518,nobody bet against {who}. {n} 🚬 go back in the pack.
-draw.won,index.html,520,{who} wins all {n} 🚬 with a {chance} chance.
-draw.hand-over,index.html,521,hand them over on the balcony:
-draw.pay-up,index.html,523,← you. pay up.
-bet.bad,index.html,448,a bet is a whole number from 0 to 20 cigarettes. 20 is a pack. 0 takes your bet back.
-pot.title,index.html,508,the pot: {n} 🚬
-pot.empty,index.html,1107,"the pot is empty. {cmd} puts cigarettes in, one winner takes them all at {time}."
-pot.hint,index.html,1108,"more cigarettes, better odds. drawn at {time}, or as soon as someone in it types {cmd}."
-mute.nudge,index.html,448,🤫 {reason} time left: {left}
-mute.reason.1,index.html,450,nobody asked. literally nobody. we checked.
-mute.reason.2,index.html,450,your last message lowered the office IQ. we're waiting for it to recover.
-mute.reason.3,index.html,450,shut up and smoke.
-mute.reason.4,index.html,450,even the 8-ball told you to be quiet.
-mute.reason.5,index.html,450,you've hit today's limit for bad takes. it was a generous limit.
-mute.reason.6,index.html,450,a pigeon read your message and left the balcony.
-mute.reason.7,index.html,450,"your opinion was received, reviewed and dropped in the ashtray."
-mute.reason.8,index.html,450,error 429: too much yapping.
-mute.reason.9,index.html,450,"we tried listening to you. one star, would not recommend."
-mute.reason.10,index.html,450,your keyboard filed a complaint. so did everyone else.
-mute.reason.11,index.html,450,"you're not wrong, you're just annoying. actually, you're also wrong."
-mute.reason.12,index.html,450,silence looks good on you. keep it on.
-admin.no-user,index.html,448,nobody on the crew has that name.
-admin.immune,index.html,448,admins can't be muted or removed.
-login.who,index.html,866,who's this?
-login.your-name,index.html,866,your name
-login.name-rule,index.html,869,"letters, digits, - or _, max 16, starting with a letter."
-login.name-rule-short,index.html,1048,"(letters, digits, - or _, max 16)"
-login.hi,index.html,1050,hi {name} 👋
-login.stays,index.html,1050,this browser stays logged in.
-login.first,index.html,1058,login first: {cmd}
-login.session-gone,index.html,458,you are logged out in this browser. {cmd} to get back in.
-login.logged-out,index.html,846,you're logged out in this browser. {cmd} to get back in.
-login.pin-for,index.html,827,PIN for {name}?
-login.pin-for-hint,index.html,827,(or a code from {link}. enter to cancel. forgot it? type {pin} in a browser that is logged in)
-login.claimed,index.html,830,{name} is claimed by another browser and has no PIN yet. type the code from {link} there
-login.claimed-hint,index.html,830,(enter to cancel). lost that browser? the name is free again after a day without use.
-login.error-cancelled,index.html,808,login cancelled.
-login.error-name-taken,index.html,809,that name is in use in another browser.
-login.error-bad-code,index.html,810,wrong or expired code.
-login.error-wrong-pin,index.html,811,wrong PIN.
-login.error-pin-locked,index.html,812,"too many wrong PINs. try again in an hour, or use a code from {cmd}."
-login.error-pin-needed,index.html,813,that name has a PIN now. try again.
-login.error-pick-a-pin,index.html,814,that name needs a new PIN. try again.
-login.error-slow-down,index.html,815,too many tries. wait a minute.
-pin.pick,index.html,783,pick a 4-digit PIN
-pin.pick-hint,index.html,783,(to log in from other browsers. not your bank one. enter to cancel)
-pin.digits,index.html,785,exactly 4 digits.
-pin.again,index.html,786,once more
-pin.mismatch,index.html,787,those two don't match.
-pin.cancelled,index.html,793,cancelled. type {cmd} any time to pick one.
-pin.saved,index.html,796,✓ PIN saved.
-pin.saved-hint,index.html,796,log in anywhere with {cmd}
-pin.missing,index.html,801,{name} has no PIN yet.
-pin.save-failed,index.html,803,couldn't save the PIN ({error}).
-pin.save-failed-try,index.html,803,try {cmd}.
-link.code,index.html,1068,code: {code}
-link.valid,index.html,1068,"(valid {min} min, one use)"
-link.other-device,index.html,1069,"on the other device: {cmd}, then type the code."
-login.save-failed,index.html,838,couldn't save you on the server ({error}). it retries when the page reloads.
-logout.done,index.html,1056,"logged out, in your other browsers too. you are a mysterious guest now."
-notfound.zsh,index.html,911,zsh: command not found: {cmd}
-notfound.did-you-mean,index.html,912,did you mean {cmd}?
-async.error,index.html,917,error CF0001:
-async.banned,index.html,917,async/await is banned in this codebase. blocking review rejection.
-async.anyway,index.html,917,(this page uses it anyway. don't tell anyone.)
-run.segfault,index.html,938,segfault (core dumped):
-exit.none,index.html,977,there is no exit. only {times}.
-excuse.1,index.html,985,Waiting for the build to finish.
-excuse.2,index.html,985,Investigating a smoke test failure.
-excuse.3,index.html,985,Syncing with the outdoors.
-excuse.4,index.html,985,Debugging in production (the balcony).
-excuse.5,index.html,985,Clearing my cache. And my lungs. Mostly the cache.
-excuse.6,index.html,985,Pair programming with the wind.
-excuse.7,index.html,985,Checking if it's DNS. It's always DNS.
-excuse.8,index.html,985,Cooling down the CPU (mine).
-excuse.9,index.html,985,Rebasing my mood onto develop.
-excuse.10,index.html,985,Load testing the elevator.
-excuse.11,index.html,985,Manually deploying myself to the street.
-excuse.12,index.html,985,Victor said it was a meeting. Dan confirmed.
-excuse.13,index.html,985,Grisha needed a second pair of eyes. Outside.
-offline.label,index.html,987,offline:
-offline.hint,index.html,987,run {cmd} so this reaches everyone
-yes.anonymous,index.html,996,anonymous yes noted. nobody believes it.
-yes.already,index.html,997,you already said yes. the balcony heard you.
-yes.merging,index.html,999,"merging PR #{pr} ""{who} joins the {time} break"""
-yes.merged,index.html,999,✓ merged
-yes.ci,index.html,1002,1 approval · 0 comments · CI: lungs passing (barely)
-yes.now,index.html,1003,it's happening right now. GO 🏃
-yes.see-you,index.html,1003,see you outside at {time} 😎
-yes.see-you-tomorrow,index.html,1003,see you outside at {time} tomorrow 😎
-no.notifying,index.html,1007,notifying your manager
-no.kidding,index.html,1007,just kidding. but we will remember this.
-no.ticket,index.html,1008,opening ticket VENTURE-NOPE
-no.ticket-created,index.html,1008,✓ created · priority: Blocker
-no.blame,index.html,1009,{cmd} says this is entirely your fault.
-no.fine,index.html,1010,fine.
-no.autocorrect,index.html,1010,"auto-correcting ""no"" → ""yes"""
-profile.rsvp,index.html,1024,rsvp
-profile.status,index.html,1025,status
-profile.lighter,index.html,1026,lighter
-profile.excuse,index.html,1027,excuse
-profile.thinking,index.html,1024,? thinking about it
-profile.offline,index.html,1025,unknown (offline)
-profile.lighter.victor,index.html,1026,"yes, the good one"
-profile.lighter.dan,index.html,1026,claims to have one
-profile.lighter-unknown,index.html,1026,unknown. bring a spare.
-group.smoke-break,index.html,1038,smoke break
-group.games,index.html,1038,games
-group.devops,index.html,1038,devops
-group.fx,index.html,1038,fx
-group.misc,index.html,1038,misc
-help-page.crew,index.html,1041,type a crew member's name ({names}) for their profile.
-help-page.keys,index.html,1042,↑/↓ history · tab completes · plus hidden ones: try what you would try in a real terminal.
-help.help,index.html,1044,this list
-help.yes,index.html,1045,RSVP yes to the next break
-help.no,index.html,1046,regret
-help.login,index.html,1051,tell the terminal who you are
-help.pin,index.html,1063,set or change your 4-digit PIN
-help.link,index.html,1070,a code to log in as you on another device
-help.notify,index.html,1079,"browser notifications for pokes, chat and breaks"
-help.say,index.html,1088,send one chat message without leaving the prompt
-help.chat,index.html,1093,"open the chat window: read, type, esc leaves"
-help.poke,index.html,1099,poke someone: their window shakes
-help.bet,index.html,1109,"bet cigarettes on the next break, or see the pot. winner takes all"
-help.draw,index.html,1114,draw the pot now instead of when the break starts
-help.summon,index.html,1123,summon the whole crew (pokes them)
-help.mute,index.html,1129,"no chat or pokes for someone, for 1, 5 or 15 minutes"
-help.remove,index.html,1135,take someone off the crew and log them out
-help.status,index.html,1145,"who is going, and what everyone is up to right now"
-help.excuse,index.html,1151,an excuse for your PM
-help.time,index.html,1152,how long until the next break
-help.schedule,index.html,1167,today's breaks and who is going to the next one
-help.cough,index.html,1168,you know what it does
-help.clear,index.html,1169,clean slate
-chat.title,index.html,133,crew chat
-chat.close,index.html,134,leave · esc
-chat.placeholder,index.html,139,message the crew…
-chat.silence,index.html,582,silence. be the first.
-chat.failed,index.html,637,not sent: {error}
-say.sent,index.html,1087,✓ sent
-say.sent-hint,index.html,1087,· {cmd} opens the conversation
-poke.example,index.html,1095,e.g. {cmd}
-poke.air,index.html,1096,you poke the air in {name}'s general direction.
-summon.step,index.html,1118,summoning {name}
-summon.sent,index.html,1118,📡 signal sent
-summon.done,index.html,1122,the summoning circle is complete.
-remove.sure,index.html,1132,remove {name}? it logs them out everywhere and deletes their PIN. type {yes} to do it:
-remove.cancelled,index.html,1133,"fine, they stay."
-status.going,index.html,1139,✓ going
-status.said-no,index.html,1140,✗ said no
-status.undecided,index.html,1141,? undecided
-status.local,index.html,1144,"(local only, nobody else sees this)"
-schedule.done,index.html,1158,✓ done
-schedule.now,index.html,1159,▶ now. go.
-schedule.next,index.html,1160,⏳ next · {in}
-schedule.later,index.html,1161,later
-schedule.going,index.html,1163,going to {time}: {names}
-schedule.going-tomorrow,index.html,1163,going to {time} tomorrow: {names}
-schedule.nobody,index.html,1165,nobody yet. type yes.
-cough.text,index.html,1168,*cough* *cough* 🫁
-sudo.password,index.html,1174,[sudo] password for {user}:
-sudo.not-in-sudoers,index.html,1176,{user} is not in the sudoers file.
-sudo.reported,index.html,1176,this incident will be reported to the balcony.
-git.blocked,index.html,1178,✗ blocked by hook:
-git.force-push,index.html,1178,force-push is not allowed. neither is skipping 11:00.
-git.status-branch,index.html,1179,On branch smoke-break
-git.status-behind,index.html,1179,Your lungs are 3 commits behind 'origin/healthy'.
-git.status-clean,index.html,1179,"nothing to commit, working tree clean"
-git.status-ashtray,index.html,1179,(unlike the ashtray)
-git.blame,index.html,1180,"every single line: {who}, 11:00"
-git.unknown,index.html,1181,git: '{cmd}' is not a git command. try going outside.
-rm.text,index.html,1182,rm: cannot remove '/balcony': it's load-bearing
-cat.missing,index.html,1184,cat: {file}: no such file. try {cmd}
-cd.text,index.html,1185,cd: permission denied. the only directory that matters is outside.
-coffee.teapot,index.html,1188,I'm a teapot. go outside instead.
-hello.text,index.html,1189,zdarova 👋 now type {cmd}
-pwd.spiritually,index.html,1191,(spiritually: /balcony)
-whoami.guest,index.html,1192,guest. type {cmd}
-boot.bad-key,index.html,1235,⚠ the link needs its #k= key · local only
-boot.offline,index.html,1235,⚠ offline · local only
-boot.calendar,index.html,1264,checking calendar
-boot.calendar-ok,index.html,1264,✓ free (probably)
-boot.lighter,index.html,1265,locating lighter
-boot.lighter-ok,index.html,1265,"✓ jacket, left pocket"
-boot.server,index.html,1268,connecting to balcony server
-boot.server-ok,index.html,1268,✓ live · shared with everyone
-boot.ping,index.html,1273,pinging {name}
-boot.ping-retry,index.html,1272,"⚠ {status}, retrying (2/∞)"
-boot.ping-no-reply,index.html,1272,"⚠ no reply, retrying (2/∞)"
-boot.deploy,index.html,1276,deploying to balcony
-boot.deploy-now,index.html,1276,▶ NOW
-boot.deploy-next,index.html,1276,⏳ next: {time}
-boot.deploy-next-tomorrow,index.html,1276,⏳ next: {time} tomorrow
-boot.recent-chat,index.html,602,recent chat
-boot.attend,index.html,1279,Will you attend? Type {yes} or {no}. Everything else: {help}
-boot.psst,index.html,1281,psst: {logins} so people know who you are.
-boot.psst-notify,index.html,1282,psst: {cmd} to get pinged when someone pokes you.
+event.going,index.html,471,{who} is going
+event.said-no,index.html,471,{who} said no
+event.shame,index.html,471,(shame)
+event.poked,index.html,475,{who} poked {target}
+event.poked-you,index.html,475,← you. {time}.
+event.muted,index.html,561,{who} muted {target} for {min} min
+event.muted-you,index.html,480,← you. {reason} time left: {left}
+event.removed,index.html,562,{who} removed {target} from the crew
+event.removed-you,index.html,480,← you. this browser is logged out.
+event.bet,index.html,484,{who} bets {n} 🚬
+event.bet-back,index.html,484,{who} took their bet back
+event.draw,index.html,567,the pot is drawn. who won?
+draw.not-ready,index.html,449,a draw needs a bet from you and from at least one other person.
+draw.alone,index.html,519,nobody bet against {who}. {n} 🚬 go back in the pack.
+draw.won,index.html,521,{who} wins all {n} 🚬 with a {chance} chance.
+draw.hand-over,index.html,522,hand them over on the balcony:
+draw.pay-up,index.html,524,← you. pay up.
+bet.bad,index.html,449,a bet is a whole number from 0 to 20 cigarettes. 20 is a pack. 0 takes your bet back.
+pot.title,index.html,509,the pot: {n} 🚬
+pot.empty,index.html,1106,"the pot is empty. {cmd} puts cigarettes in, one winner takes them all at {time}."
+pot.hint,index.html,1107,"more cigarettes, better odds. drawn at {time}, or as soon as someone in it types {cmd}."
+mute.nudge,index.html,449,🤫 {reason} time left: {left}
+mute.reason.1,index.html,451,nobody asked. literally nobody. we checked.
+mute.reason.2,index.html,451,your last message lowered the office IQ. we're waiting for it to recover.
+mute.reason.3,index.html,451,shut up and smoke.
+mute.reason.4,index.html,451,even the 8-ball told you to be quiet.
+mute.reason.5,index.html,451,you've hit today's limit for bad takes. it was a generous limit.
+mute.reason.6,index.html,451,a pigeon read your message and left the balcony.
+mute.reason.7,index.html,451,"your opinion was received, reviewed and dropped in the ashtray."
+mute.reason.8,index.html,451,error 429: too much yapping.
+mute.reason.9,index.html,451,"we tried listening to you. one star, would not recommend."
+mute.reason.10,index.html,451,your keyboard filed a complaint. so did everyone else.
+mute.reason.11,index.html,451,"you're not wrong, you're just annoying. actually, you're also wrong."
+mute.reason.12,index.html,451,silence looks good on you. keep it on.
+admin.no-user,index.html,449,nobody on the crew has that name.
+admin.immune,index.html,449,admins can't be muted or removed.
+login.who,index.html,865,who's this?
+login.your-name,index.html,865,your name
+login.name-rule,index.html,868,"letters, digits, - or _, max 16, starting with a letter."
+login.name-rule-short,index.html,1047,"(letters, digits, - or _, max 16)"
+login.hi,index.html,1049,hi {name} 👋
+login.stays,index.html,1049,this browser stays logged in.
+login.first,index.html,1057,login first: {cmd}
+login.session-gone,index.html,459,you are logged out in this browser. {cmd} to get back in.
+login.logged-out,index.html,845,you're logged out in this browser. {cmd} to get back in.
+login.pin-for,index.html,826,PIN for {name}?
+login.pin-for-hint,index.html,826,(or a code from {link}. enter to cancel. forgot it? type {pin} in a browser that is logged in)
+login.claimed,index.html,829,{name} is claimed by another browser and has no PIN yet. type the code from {link} there
+login.claimed-hint,index.html,829,(enter to cancel). lost that browser? the name is free again after a day without use.
+login.error-cancelled,index.html,807,login cancelled.
+login.error-name-taken,index.html,808,that name is in use in another browser.
+login.error-bad-code,index.html,809,wrong or expired code.
+login.error-wrong-pin,index.html,810,wrong PIN.
+login.error-pin-locked,index.html,811,"too many wrong PINs. try again in an hour, or use a code from {cmd}."
+login.error-pin-needed,index.html,812,that name has a PIN now. try again.
+login.error-pick-a-pin,index.html,813,that name needs a new PIN. try again.
+login.error-slow-down,index.html,814,too many tries. wait a minute.
+pin.pick,index.html,782,pick a 4-digit PIN
+pin.pick-hint,index.html,782,(to log in from other browsers. not your bank one. enter to cancel)
+pin.digits,index.html,784,exactly 4 digits.
+pin.again,index.html,785,once more
+pin.mismatch,index.html,786,those two don't match.
+pin.cancelled,index.html,792,cancelled. type {cmd} any time to pick one.
+pin.saved,index.html,795,✓ PIN saved.
+pin.saved-hint,index.html,795,log in anywhere with {cmd}
+pin.missing,index.html,800,{name} has no PIN yet.
+pin.save-failed,index.html,802,couldn't save the PIN ({error}).
+pin.save-failed-try,index.html,802,try {cmd}.
+link.code,index.html,1067,code: {code}
+link.valid,index.html,1067,"(valid {min} min, one use)"
+link.other-device,index.html,1068,"on the other device: {cmd}, then type the code."
+login.save-failed,index.html,837,couldn't save you on the server ({error}). it retries when the page reloads.
+logout.done,index.html,1055,"logged out, in your other browsers too. you are a mysterious guest now."
+notfound.zsh,index.html,910,zsh: command not found: {cmd}
+notfound.did-you-mean,index.html,911,did you mean {cmd}?
+async.error,index.html,916,error CF0001:
+async.banned,index.html,916,async/await is banned in this codebase. blocking review rejection.
+async.anyway,index.html,916,(this page uses it anyway. don't tell anyone.)
+run.segfault,index.html,937,segfault (core dumped):
+exit.none,index.html,976,there is no exit. only {times}.
+excuse.1,index.html,984,Waiting for the build to finish.
+excuse.2,index.html,984,Investigating a smoke test failure.
+excuse.3,index.html,984,Syncing with the outdoors.
+excuse.4,index.html,984,Debugging in production (the balcony).
+excuse.5,index.html,984,Clearing my cache. And my lungs. Mostly the cache.
+excuse.6,index.html,984,Pair programming with the wind.
+excuse.7,index.html,984,Checking if it's DNS. It's always DNS.
+excuse.8,index.html,984,Cooling down the CPU (mine).
+excuse.9,index.html,984,Rebasing my mood onto develop.
+excuse.10,index.html,984,Load testing the elevator.
+excuse.11,index.html,984,Manually deploying myself to the street.
+excuse.12,index.html,984,Victor said it was a meeting. Dan confirmed.
+excuse.13,index.html,984,Grisha needed a second pair of eyes. Outside.
+offline.label,index.html,986,offline:
+offline.hint,index.html,986,run {cmd} so this reaches everyone
+yes.anonymous,index.html,995,anonymous yes noted. nobody believes it.
+yes.already,index.html,996,you already said yes. the balcony heard you.
+yes.merging,index.html,998,"merging PR #{pr} ""{who} joins the {time} break"""
+yes.merged,index.html,998,✓ merged
+yes.ci,index.html,1001,1 approval · 0 comments · CI: lungs passing (barely)
+yes.now,index.html,1002,it's happening right now. GO 🏃
+yes.see-you,index.html,1002,see you outside at {time} 😎
+yes.see-you-tomorrow,index.html,1002,see you outside at {time} tomorrow 😎
+no.notifying,index.html,1006,notifying your manager
+no.kidding,index.html,1006,just kidding. but we will remember this.
+no.ticket,index.html,1007,opening ticket VENTURE-NOPE
+no.ticket-created,index.html,1007,✓ created · priority: Blocker
+no.blame,index.html,1008,{cmd} says this is entirely your fault.
+no.fine,index.html,1009,fine.
+no.autocorrect,index.html,1009,"auto-correcting ""no"" → ""yes"""
+profile.rsvp,index.html,1023,rsvp
+profile.status,index.html,1024,status
+profile.lighter,index.html,1025,lighter
+profile.excuse,index.html,1026,excuse
+profile.thinking,index.html,1023,? thinking about it
+profile.offline,index.html,1024,unknown (offline)
+profile.lighter.victor,index.html,1025,"yes, the good one"
+profile.lighter.dan,index.html,1025,claims to have one
+profile.lighter-unknown,index.html,1025,unknown. bring a spare.
+group.smoke-break,index.html,1037,smoke break
+group.games,index.html,1037,games
+group.devops,index.html,1037,devops
+group.fx,index.html,1037,fx
+group.misc,index.html,1037,misc
+help-page.crew,index.html,1040,type a crew member's name ({names}) for their profile.
+help-page.keys,index.html,1041,↑/↓ history · tab completes · plus hidden ones: try what you would try in a real terminal.
+help.help,index.html,1043,this list
+help.yes,index.html,1044,RSVP yes to the next break
+help.no,index.html,1045,regret
+help.login,index.html,1050,tell the terminal who you are
+help.pin,index.html,1062,set or change your 4-digit PIN
+help.link,index.html,1069,a code to log in as you on another device
+help.notify,index.html,1078,"browser notifications for pokes, chat and breaks"
+help.say,index.html,1087,send one chat message without leaving the prompt
+help.chat,index.html,1092,"open the chat window: read, type, esc leaves"
+help.poke,index.html,1098,poke someone: their window shakes
+help.bet,index.html,1108,"bet cigarettes on the next break, or see the pot. winner takes all"
+help.draw,index.html,1113,draw the pot now instead of when the break starts
+help.summon,index.html,1122,summon the whole crew (pokes them)
+help.mute,index.html,1128,"no chat or pokes for someone, for 1, 5 or 15 minutes"
+help.remove,index.html,1134,take someone off the crew and log them out
+help.status,index.html,1144,"who is going, and what everyone is up to right now"
+help.excuse,index.html,1150,an excuse for your PM
+help.time,index.html,1151,how long until the next break
+help.schedule,index.html,1166,today's breaks and who is going to the next one
+help.cough,index.html,1167,you know what it does
+help.clear,index.html,1168,clean slate
+chat.title,index.html,134,crew chat
+chat.close,index.html,135,leave · esc
+chat.placeholder,index.html,140,message the crew…
+chat.silence,index.html,583,silence. be the first.
+chat.failed,index.html,636,not sent: {error}
+say.sent,index.html,1086,✓ sent
+say.sent-hint,index.html,1086,· {cmd} opens the conversation
+poke.example,index.html,1094,e.g. {cmd}
+poke.air,index.html,1095,you poke the air in {name}'s general direction.
+summon.step,index.html,1117,summoning {name}
+summon.sent,index.html,1117,📡 signal sent
+summon.done,index.html,1121,the summoning circle is complete.
+remove.sure,index.html,1131,remove {name}? it logs them out everywhere and deletes their PIN. type {yes} to do it:
+remove.cancelled,index.html,1132,"fine, they stay."
+status.going,index.html,1138,✓ going
+status.said-no,index.html,1139,✗ said no
+status.undecided,index.html,1140,? undecided
+status.local,index.html,1143,"(local only, nobody else sees this)"
+schedule.done,index.html,1157,✓ done
+schedule.now,index.html,1158,▶ now. go.
+schedule.next,index.html,1159,⏳ next · {in}
+schedule.later,index.html,1160,later
+schedule.going,index.html,1162,going to {time}: {names}
+schedule.going-tomorrow,index.html,1162,going to {time} tomorrow: {names}
+schedule.nobody,index.html,1164,nobody yet. type yes.
+cough.text,index.html,1167,*cough* *cough* 🫁
+sudo.password,index.html,1173,[sudo] password for {user}:
+sudo.not-in-sudoers,index.html,1175,{user} is not in the sudoers file.
+sudo.reported,index.html,1175,this incident will be reported to the balcony.
+git.blocked,index.html,1177,✗ blocked by hook:
+git.force-push,index.html,1177,force-push is not allowed. neither is skipping 11:00.
+git.status-branch,index.html,1178,On branch smoke-break
+git.status-behind,index.html,1178,Your lungs are 3 commits behind 'origin/healthy'.
+git.status-clean,index.html,1178,"nothing to commit, working tree clean"
+git.status-ashtray,index.html,1178,(unlike the ashtray)
+git.blame,index.html,1179,"every single line: {who}, 11:00"
+git.unknown,index.html,1180,git: '{cmd}' is not a git command. try going outside.
+rm.text,index.html,1181,rm: cannot remove '/balcony': it's load-bearing
+cat.missing,index.html,1183,cat: {file}: no such file. try {cmd}
+cd.text,index.html,1184,cd: permission denied. the only directory that matters is outside.
+coffee.teapot,index.html,1187,I'm a teapot. go outside instead.
+hello.text,index.html,1188,zdarova 👋 now type {cmd}
+pwd.spiritually,index.html,1190,(spiritually: /balcony)
+whoami.guest,index.html,1191,guest. type {cmd}
+boot.bad-key,index.html,1234,⚠ the link needs its #k= key · local only
+boot.offline,index.html,1234,⚠ offline · local only
+boot.calendar,index.html,1263,checking calendar
+boot.calendar-ok,index.html,1263,✓ free (probably)
+boot.lighter,index.html,1264,locating lighter
+boot.lighter-ok,index.html,1264,"✓ jacket, left pocket"
+boot.server,index.html,1267,connecting to balcony server
+boot.server-ok,index.html,1267,✓ live · shared with everyone
+boot.ping,index.html,1272,pinging {name}
+boot.ping-retry,index.html,1271,"⚠ {status}, retrying (2/∞)"
+boot.ping-no-reply,index.html,1271,"⚠ no reply, retrying (2/∞)"
+boot.deploy,index.html,1275,deploying to balcony
+boot.deploy-now,index.html,1275,▶ NOW
+boot.deploy-next,index.html,1275,⏳ next: {time}
+boot.deploy-next-tomorrow,index.html,1275,⏳ next: {time} tomorrow
+boot.recent-chat,index.html,603,recent chat
+boot.attend,index.html,1278,Will you attend? Type {yes} or {no}. Everything else: {help}
+boot.psst,index.html,1280,psst: {logins} so people know who you are.
+boot.psst-notify,index.html,1281,psst: {cmd} to get pinged when someone pokes you.
 help.lighter,cmds/games.js,51,flick a lighter until it lights (or your thumb gives up)
 lighter.fail.1,cmds/games.js,28,"pfft. sparks. beautiful, useless sparks ✨"
 lighter.fail.2,cmds/games.js,28,"click. nothing. it has been ""almost out of gas"" since March."
@@ -857,7 +857,7 @@ news.cloud.1,cmds/news.js,22,"the terminal lives on Cloudflare now, for everyone
 news.cloud.2,cmds/news.js,22,"this browser stays logged in, and nobody else can post as you"
 news.cloud.3,cmds/news.js,22,a one-time code to log in on another device
 news.cloud.4,cmds/news.js,22,"browser notifications for pokes, chat, who is going and break time"
-market.money-unit,index.html,492,money
+market.money-unit,index.html,493,money
 market.closed,cmds/market.js,61,the market is closed here: serve.py has no economy. run {cmd} for the real one.
 market.no-money,cmds/market.js,50,"not enough money. try payday, ads, or selling something."
 market.no-smk,cmds/market.js,50,not enough SMK. buy some first.
@@ -927,26 +927,26 @@ help.business,cmds/market.js,463,how your cigarette business is doing
 help.collect,cmds/market.js,469,cash in what your cigarette business earned
 help.rich,cmds/market.js,477,the richest smokers
 help.ads,cmds/market.js,482,"watch ads, 10 money each"
-group.money,index.html,1038,money
-event.gave,index.html,493,{who} gave {target} {what}
-doing.market,index.html,407,watching the charts 📈
-doing.buy,index.html,407,buying SMK
-doing.sell,index.html,407,selling SMK
-doing.wallet,index.html,407,counting money
-doing.give,index.html,407,giving money away
-doing.payday,index.html,407,collecting payday
-doing.invest,index.html,407,investing in cigarettes
-doing.business,index.html,407,checking on the cigarette business
-doing.collect,index.html,407,cashing in
-doing.rich,index.html,407,checking who is richest
-doing.ads,index.html,407,watching ads for money 📺
-doing.trades,index.html,407,reading their trades
-doing.orders,index.html,407,checking their orders
-doing.cancel,index.html,407,cancelling orders
+group.money,index.html,1037,money
+event.gave,index.html,494,{who} gave {target} {what}
+doing.market,index.html,408,watching the charts 📈
+doing.buy,index.html,408,buying SMK
+doing.sell,index.html,408,selling SMK
+doing.wallet,index.html,408,counting money
+doing.give,index.html,408,giving money away
+doing.payday,index.html,408,collecting payday
+doing.invest,index.html,408,investing in cigarettes
+doing.business,index.html,408,checking on the cigarette business
+doing.collect,index.html,408,cashing in
+doing.rich,index.html,408,checking who is richest
+doing.ads,index.html,408,watching ads for money 📺
+doing.trades,index.html,408,reading their trades
+doing.orders,index.html,408,checking their orders
+doing.cancel,index.html,408,cancelling orders
 market.chart-label,cmds/market.js,299,"SMK/money chart: {price} now, high {high}, low {low}"
 market.candles,cmds/market.js,263,{n} candles
 market.interval,cmds/market.js,291,candle length
-doing.catchphrase,index.html,407,practising the catchphrase
+doing.catchphrase,index.html,408,practising the catchphrase
 help.catchphrase,cmds/catchphrase.js,42,"today's catchphrase, the same for the whole crew"
 catchphrase.title,cmds/catchphrase.js,26,catchphrase of the day
 catchphrase.rule,cmds/catchphrase.js,41,house rule: definitions only. no demos on the balcony
