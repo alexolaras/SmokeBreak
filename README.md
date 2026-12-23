@@ -27,8 +27,8 @@ break ends, the list starts fresh.
   first. The worker only: `serve.py` has no economy
 - **Balcony wall**: `wall` turns the whole terminal into one drawing board the crew shares live. Nothing wipes it:
   what you paint stays until someone paints over it
-- **Catchphrase of the day**: one line under the title bar, the same for the whole crew, a new one every day.
-  `catchphrase` prints it. Add more as `catchphrase.<n>` in `i18n/strings.csv`
+- **Catchphrase of the day**: one piece of filthy slang and what it means, under the title bar. The same for the whole
+  crew, a new one every day, not safe for work. `catchphrase` prints it. Add more as `catchphrase.<n>` in `i18n/strings.csv`
 - **Notifications**: `notify` turns on browser notifications for pokes, chat and breaks
 - **Command packs**: games, fake devops tools, visual effects, a balcony weather forecast and release notes
 - **Localisation**: every phrase lives in `i18n/strings.csv`, ready for more languages

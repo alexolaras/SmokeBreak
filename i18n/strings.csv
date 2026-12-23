@@ -808,8 +808,8 @@ news.details,cmds/news.js,55,type {cmd} for the details.
 news.older,cmds/news.js,43,older: {cmd}
 news.catchphrase-title,cmds/news.js,14,catchphrase of the day
 news.catchphrase-date,cmds/news.js,14,Dec 23
-news.catchphrase.1,cmds/news.js,14,"one line under the title bar, the same for the whole crew. a new one every day"
-news.catchphrase.2,cmds/news.js,14,"prints it in the terminal, for when it needs quoting"
+news.catchphrase.1,cmds/news.js,14,"one piece of filthy slang a day under the title bar, the same for the whole crew"
+news.catchphrase.2,cmds/news.js,14,"prints it in the terminal, for when someone asks"
 news.economy-title,cmds/news.js,15,the smoke economy
 news.economy-date,cmds/news.js,15,Dec 21
 news.economy.1,cmds/news.js,15,"a wallet for everyone, starting empty. 100 money a day with payday"
@@ -939,35 +939,35 @@ market.interval,cmds/market.js,291,candle length
 doing.catchphrase,index.html,375,practising the catchphrase
 help.catchphrase,cmds/catchphrase.js,42,"today's catchphrase, the same for the whole crew"
 catchphrase.title,cmds/catchphrase.js,26,catchphrase of the day
-catchphrase.rule,cmds/catchphrase.js,41,house rule: everyone says it at least once before {time}
-catchphrase.1,cmds/catchphrase.js,8,I'll be back. In 15 minutes.
-catchphrase.2,cmds/catchphrase.js,8,"Houston, we have a lighter."
-catchphrase.3,cmds/catchphrase.js,8,May the smoke be with you.
-catchphrase.4,cmds/catchphrase.js,8,To puff or not to puff was never the question.
-catchphrase.5,cmds/catchphrase.js,8,Winter is coming. Bring the other jacket.
-catchphrase.6,cmds/catchphrase.js,8,One does not simply skip the 11:00.
-catchphrase.7,cmds/catchphrase.js,8,"Elementary, my dear Watson: it was DNS."
-catchphrase.8,cmds/catchphrase.js,8,I'm gonna make you an offer you can't refuse: 11:00.
-catchphrase.9,cmds/catchphrase.js,8,You shall not pass. The balcony is full.
-catchphrase.10,cmds/catchphrase.js,8,Keep calm and blame the cache.
-catchphrase.11,cmds/catchphrase.js,8,Say hello to my little lighter.
-catchphrase.12,cmds/catchphrase.js,8,There's no place like 127.0.0.1. Except the balcony.
-catchphrase.13,cmds/catchphrase.js,8,"Hasta la vista, stand-up."
-catchphrase.14,cmds/catchphrase.js,8,Just one more thing. And then one more cigarette.
-catchphrase.15,cmds/catchphrase.js,8,I love the smell of a green build in the morning.
-catchphrase.16,cmds/catchphrase.js,8,Life is like a pack of cigarettes: somebody always took the last one.
-catchphrase.17,cmds/catchphrase.js,8,The first rule of smoke break: everybody talks about smoke break.
-catchphrase.18,cmds/catchphrase.js,8,"Frankly, my dear, I don't give a deploy."
-catchphrase.19,cmds/catchphrase.js,8,We're gonna need a bigger ashtray.
-catchphrase.20,cmds/catchphrase.js,8,"Here's looking at you, build."
-catchphrase.21,cmds/catchphrase.js,8,Show me the lighter!
-catchphrase.22,cmds/catchphrase.js,8,With great uptime comes great balcony time.
-catchphrase.23,cmds/catchphrase.js,8,"Toto, I've a feeling we're not in staging anymore."
-catchphrase.24,cmds/catchphrase.js,8,"Beam me down, Scotty. The elevator is broken again."
-catchphrase.25,cmds/catchphrase.js,8,Live long and take breaks.
-catchphrase.26,cmds/catchphrase.js,8,Why so serious? It's only production.
-catchphrase.27,cmds/catchphrase.js,8,It works on my balcony.
-catchphrase.28,cmds/catchphrase.js,8,"Go ahead, merge my day."
-catchphrase.29,cmds/catchphrase.js,8,"I came, I saw, I forgot the lighter."
-catchphrase.30,cmds/catchphrase.js,8,Nobody puts the backlog in the corner. It put itself there.
-catchphrase.31,cmds/catchphrase.js,8,"That's all, folks. Back to work."
+catchphrase.rule,cmds/catchphrase.js,41,house rule: definitions only. no demos on the balcony
+catchphrase.1,cmds/catchphrase.js,8,"Angry Pirate: finish in one eye, kick one shin. The partner hops around covering the eye, going arrr. Mostly an urban legend."
+catchphrase.2,cmds/catchphrase.js,8,"Alaskan Pipeline: a turd, a condom and a night in the freezer, then used as a dildo. Nobody has ever met anyone who did it."
+catchphrase.3,cmds/catchphrase.js,8,"Cleveland Steamer: a dump on your partner's chest, then rolling back and forth over it like a steamroller."
+catchphrase.4,cmds/catchphrase.js,8,"Hot Carl: cling film over the face, then a dump on the cling film."
+catchphrase.5,cmds/catchphrase.js,8,Rusty Trombone: licking a man's ass while reaching around to jerk him off. Looks like playing the trombone.
+catchphrase.6,cmds/catchphrase.js,8,"Blumpkin: a blowjob received while taking a dump. Multitasking, but not the kind for your CV."
+catchphrase.7,cmds/catchphrase.js,8,Dutch Oven: farting under the duvet and holding it down over your partner's head.
+catchphrase.8,cmds/catchphrase.js,8,"Teabagging: dipping your balls in someone's mouth, like a bag of Earl Grey."
+catchphrase.9,cmds/catchphrase.js,8,"Eiffel Tower: one partner on all fours, one at each end, and a high five over the top."
+catchphrase.10,cmds/catchphrase.js,8,"Lucky Pierre: the one in the middle of a threesome, giving and receiving at the same time."
+catchphrase.11,cmds/catchphrase.js,8,Pearl Necklace: finishing on someone's neck and chest. No jeweller involved.
+catchphrase.12,cmds/catchphrase.js,8,"Snowballing: a blowjob, then a kiss that gives it all back. Return to sender."
+catchphrase.13,cmds/catchphrase.js,8,"Golden Shower: peeing on your partner, on purpose, by request."
+catchphrase.14,cmds/catchphrase.js,8,"Reverse Cowgirl: riding on top, facing the feet. Nobody has to make eye contact."
+catchphrase.15,cmds/catchphrase.js,8,"The Shocker: two in the pink, one in the stink."
+catchphrase.16,cmds/catchphrase.js,8,Tossed Salad: eating ass. Dressing optional.
+catchphrase.17,cmds/catchphrase.js,8,"Glass Bottom Boat: a dump on a glass table, with someone lying underneath for the view."
+catchphrase.18,cmds/catchphrase.js,8,"Motorboating: face between the breasts, shake, make the engine noise."
+catchphrase.19,cmds/catchphrase.js,8,Docking: one man's foreskin pulled over the tip of another. Not the kind with containers.
+catchphrase.20,cmds/catchphrase.js,8,"Upper Decker: a dump in the tank of the toilet instead of the bowl. Not sex, just war."
+catchphrase.21,cmds/catchphrase.js,8,Mile High Club: everyone who has had sex on a plane. The toilet is smaller than you think.
+catchphrase.22,cmds/catchphrase.js,8,"Devil's Threesome: two men, one woman, and an agreement about eye contact."
+catchphrase.23,cmds/catchphrase.js,8,Fluffer: the person on a porn set who keeps the actors hard between takes. A real job title.
+catchphrase.24,cmds/catchphrase.js,8,"Merkin: a wig for your pubes. Real, and centuries old."
+catchphrase.25,cmds/catchphrase.js,8,Sploshing: getting off on being covered in food. Custard is a classic.
+catchphrase.26,cmds/catchphrase.js,8,Shart: a fart with an attachment.
+catchphrase.27,cmds/catchphrase.js,8,Morning Wood: the erection that is up before you are.
+catchphrase.28,cmds/catchphrase.js,8,"Pegging: she wears the strap-on, he takes it."
+catchphrase.29,cmds/catchphrase.js,8,Bukkake: a whole group finishing on one person. Scales horizontally.
+catchphrase.30,cmds/catchphrase.js,8,"Edging: getting almost there, stopping, and starting again. Like a progress bar stuck at 99%."
+catchphrase.31,cmds/catchphrase.js,8,"Crop Dusting: farting while walking past people, without slowing down."

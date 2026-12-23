@@ -38,6 +38,6 @@
 
   SB.add(['catchphrase', 'phrase', 'cotd'], () => [
     `💬 ${span('y', `"${esc(phrase())}"`)}`,
-    span('d', tr('catchphrase.rule', { time: SB.breaks.at(-1) })),
+    span('d', tr('catchphrase.rule')),
   ], { group: 'smoke-break', help: tr('help.catchphrase') });
 })();
