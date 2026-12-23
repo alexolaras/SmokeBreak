@@ -20,7 +20,8 @@ break ends, the list starts fresh.
   cookie that lasts up to 400 days
 - **Admins**: `mute <name> <1|5|15>` and `remove <name>`, for the names in `ADMINS`
 - **Smoke economy**: a wallet starts empty. `payday` pays 100 a day, `give <name> <amount> [money|smk]`
-  passes money or SMK on, `invest` puts money into a cigarette business that pays 10% of it a day (`collect`), and `ads`
+  passes money or SMK on, `invest` puts money into a cigarette business that pays 10% of it a day (`collect`)
+  until `divest <money|all>` takes it back out, and `ads`
   pays 10 money per ad watched to the end. Payday and ads share one budget of 2,000 a day for the whole crew, so
   throwaway names can't print money
 - **Shop**: `shop` sells badges (an emoji after your name), name styles, chat reactions and terminal themes for money. `buy <item>` buys

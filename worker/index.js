@@ -50,7 +50,7 @@ const MARKET_HISTORY = 7 * 24 * 3600;  // the trades' pushes the page gets
 // how far settling resting orders saves where it got to (a restart checks this much again), and the most price ticks one
 // settle looks at: a longer stretch since the last check is looked at more coarsely, so no request replays months
 const SETTLE_SAVE_SECONDS = 60, MAX_SETTLE_TICKS = 100000;
-const ECONOMY = ['/api/order', '/api/cancel', '/api/give', '/api/payday', '/api/invest', '/api/collect', '/api/ads/watched',
+const ECONOMY = ['/api/order', '/api/cancel', '/api/give', '/api/payday', '/api/invest', '/api/divest', '/api/collect', '/api/ads/watched',
   '/api/shop/buy', '/api/shop/wear'];
 // The shop: what money is for. Nobody gets what an item costs, so buying is the one thing that takes money out of the
 // economy. Prices in cents. A badge is an emoji after its owner's name and a name style how the name is written: everyone
@@ -193,7 +193,7 @@ export class Smoke extends DurableObject {
     // payday: the local date it was last claimed; last_ad: when the last paid ad was
     this.sql.exec(`CREATE TABLE IF NOT EXISTS wallets (name TEXT PRIMARY KEY, money INTEGER NOT NULL, smk INTEGER NOT NULL,
       payday TEXT NOT NULL, last_ad REAL NOT NULL)`);
-    // a cigarette business: what went into it (it never comes back out) and up to when it has paid out
+    // a cigarette business: what is in it and up to when it has paid out
     this.sql.exec('CREATE TABLE IF NOT EXISTS business (name TEXT PRIMARY KEY, invested INTEGER NOT NULL, paid_at REAL NOT NULL)');
     // what each person bought in the shop, and whether they wear it: only badges and name styles, one of each
     this.sql.exec(`CREATE TABLE IF NOT EXISTS owned (name TEXT NOT NULL, item TEXT NOT NULL, kind TEXT NOT NULL, worn INTEGER NOT NULL,
@@ -695,6 +695,15 @@ export class Smoke extends DurableObject {
       this.sql.exec(`INSERT INTO business (name, invested, paid_at) VALUES (?, ?, ?)
         ON CONFLICT (name) DO UPDATE SET invested = invested + excluded.invested, paid_at = excluded.paid_at`, who, amount, now);
       return json(200, { invested: amount, paid });
+    }
+    if (path === '/api/divest') {  // back out of the business, all of what is asked for; what is left keeps earning
+      if (badAmount) return json(400, { error: 'bad amount' });
+      if (amount > this.businessOf(who, now).invested) return json(409, { error: 'not enough invested' });
+      const paid = this.collect(who, now);  // what it earned so far at the old size
+      this.sql.exec('UPDATE business SET invested = invested - ? WHERE name = ?', amount, who);
+      this.sql.exec('DELETE FROM business WHERE name = ? AND invested = 0', who);
+      this.move(who, amount, 0);
+      return json(200, { divested: amount, paid });
     }
     if (path === '/api/collect') return json(200, { paid: this.collect(who, now) });
     // '/api/ads/watched': ads.html plays an ad for AD_SECONDS, so a payout sooner than that after the last one is refused

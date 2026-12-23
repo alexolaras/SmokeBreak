@@ -49,7 +49,7 @@
   const ERRORS = {
     'not enough money': 'market.no-money', 'not enough smk': 'market.no-smk', 'too big': 'market.too-big',
     'too small': 'market.too-small', 'too many orders': 'market.too-many', 'no such order': 'market.no-order',
-    'paid already': 'payday.already', 'faucet dry': 'payday.dry', 'that is you': 'give.self', 'bad amount': 'give.bad', 'bad order': 'market.bad-order',
+    'not enough invested': 'divest.too-much', 'paid already': 'payday.already', 'faucet dry': 'payday.dry', 'that is you': 'give.self', 'bad amount': 'give.bad', 'bad order': 'market.bad-order',
   };
   let view = null, fetchedAt = 0;  // the last /api/market, and when it came (performance.now())
   async function call(path, body) {
@@ -453,6 +453,22 @@
     ];
   }, opts(tr('help.invest'), 'invest <money|all>'));
 
+  SB.add('divest', async args => {
+    const me = await mine();
+    if (!me) return needLogin;
+    if (!me.business.invested) return [span('d', tr('business.none', { cmd: span('c', 'invest 100'), rate: Math.round(view.rate * 100) }))];
+    const n = args === 'all' ? me.business.invested : parseMoney(args);
+    if (!n) return usage('divest <money|all>');
+    const r = await post('/api/divest', { amount: n });
+    const left = view.me.business.invested;
+    return [
+      `🏭 ${tr('divest.done', { money: money(r.divested) })}`,
+      ...(r.paid ? [span('g', tr('collect.paid', { money: money(r.paid) }))] : []),
+      span('d', left ? tr('divest.left', { left: fmtMoney(left), daily: fmtMoney(Math.floor(left * view.rate)) }) : tr('divest.closed')),
+      span('d', youLine(view.last)),
+    ];
+  }, opts(tr('help.divest'), 'divest <money|all>'));
+
   SB.add(['business', 'biz'], async () => {
     const me = await mine();
     if (!me) return needLogin;
@@ -461,6 +477,7 @@
     return [
       `🏭 ${tr('business.status', { invested: fmtMoney(b.invested), daily: span('y', fmtMoney(Math.floor(b.invested * view.rate))) })}`,
       tr('business.pending', { money: money(b.pending), cmd: span('c', 'collect') }),
+      span('d', tr('business.take-out', { cmd: span('c', 'divest') })),
     ];
   }, opts(tr('help.business')));
 
