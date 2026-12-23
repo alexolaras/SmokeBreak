@@ -117,9 +117,15 @@
     matrix: { bg: '#000a02', win: 'rgba(0,16,5,.86)', fg: '#3dff6e', dim: '#29a352', green: '#00ff41', yellow: '#b8ff5c', red: '#d0ff4f', blue: '#00d46a', mag: '#59ff9c', cyan: '#7affc4', orange: '#a6f05a' },
     sunset: { bg: '#1b0f1f', win: 'rgba(46,22,42,.82)', fg: '#ffe6d5', dim: '#c89aab', green: '#9be3a7', yellow: '#ffd166', red: '#ff5d73', blue: '#9d8cff', mag: '#ff5fa2', cyan: '#ffb3c1', orange: '#ff9f43' },
     // light theme: every colour below keeps >= 4.5:1 against the near-white window
-    paper: { bg: '#e9e4d8', win: 'rgba(252,249,242,.92)', fg: '#24283b', dim: '#5a5f73', green: '#2a6e2d', yellow: '#7a5600', red: '#b3261e', blue: '#1d5fbf', mag: '#8e3fae', cyan: '#00707a', orange: '#a8470a' }
+    paper: { bg: '#e9e4d8', win: 'rgba(252,249,242,.92)', fg: '#24283b', dim: '#5a5f73', green: '#2a6e2d', yellow: '#7a5600', red: '#b3261e', blue: '#1d5fbf', mag: '#8e3fae', cyan: '#00707a', orange: '#a8470a' },
+    // the ones from the shop (SHOP in worker/index.js has their prices), >= 4.5:1 too
+    ash: { bg: '#121212', win: 'rgba(30,30,30,.86)', fg: '#d8d8d8', dim: '#9a9a9a', green: '#b9c4b4', yellow: '#d2c9ab', red: '#d49a94', blue: '#a5b1c2', mag: '#bdaec6', cyan: '#aec3c6', orange: '#d6ae8c' },
+    nicotine: { bg: '#1c1608', win: 'rgba(48,38,16,.86)', fg: '#f0dfb0', dim: '#b8a06a', green: '#b5c265', yellow: '#f2c14e', red: '#ec8a5e', blue: '#c9b98a', mag: '#d9a679', cyan: '#d8cf8f', orange: '#f0a13c' },
+    synthwave: { bg: '#160a2b', win: 'rgba(36,18,66,.84)', fg: '#f4e9ff', dim: '#a996d6', green: '#72f1b8', yellow: '#fede5d', red: '#fe5f7a', blue: '#7f9cff', mag: '#ff7edb', cyan: '#36f9f6', orange: '#ff9b57' },
+    casino: { bg: '#04190f', win: 'rgba(8,48,30,.86)', fg: '#f6efd9', dim: '#93b8a2', green: '#6fe08f', yellow: '#ffd24a', red: '#ff8d84', blue: '#8fc7ff', mag: '#f3a6d0', cyan: '#8ee6d0', orange: '#ffb04a' }
   };
-  const NAMES = Object.keys(THEMES);
+  const SOLD = ['ash', 'nicotine', 'synthwave', 'casino'];
+  const NAMES = Object.keys(THEMES), FREE = NAMES.filter(n => !SOLD.includes(n));
   const VIBES = { tokyo: tr('theme.vibe-tokyo'), dracula: tr('theme.vibe-dracula'), matrix: tr('theme.vibe-matrix'), sunset: tr('theme.vibe-sunset'), paper: tr('theme.vibe-paper') };
   let current = 'tokyo';
 
@@ -132,22 +138,26 @@
   };
   const swatch = n => ['green', 'yellow', 'red', 'blue', 'mag', 'cyan', 'orange']
     .map(k => `<span style="color:${THEMES[n][k]}">●</span>`).join('');
+  Object.assign(SB, { setTheme, swatch, themeNow: () => current });  // for cmds/shop.js
 
   try {
     const saved = localStorage.getItem('sb-theme');
     if (NAMES.includes(saved)) setTheme(saved);
   } catch (e) { /* storage blocked */ }
 
-  add('theme', tr('help.theme'), args => {
+  add('theme', tr('help.theme'), async args => {
     if (!args) {
+      const row = (n, about) => `  ${swatch(n)} ${n === current ? span('g', n + ' ✓') + ' '.repeat(10 - n.length) : n.padEnd(12)}${span('d', about)}`;
       return [span('d', tr('theme.list')),
-        ...NAMES.map(n => `  ${swatch(n)} ${n === current ? span('g', n + ' ✓') + ' '.repeat(8 - n.length) : n.padEnd(10)}${span('d', VIBES[n])}`),
+        ...FREE.map(n => row(n, VIBES[n])),
+        ...SOLD.map(n => row(n, tr('theme.sold'))),
         span('d', `${tr('common.usage')} theme &lt;name&gt; · theme random`)];
     }
     let name = args.split(' ')[0];
-    if (name === 'random') name = pick(NAMES.filter(n => n !== current));
+    if (name === 'random') name = pick(FREE.filter(n => n !== current));
     if (name === 'default' || name === 'reset') name = 'tokyo';
     if (!NAMES.includes(name)) return [span('r', tr('theme.none', { name: SB.esc(name) })) + span('d', ' · ' + tr('common.try', { cmd: NAMES.join(', ') }))];
+    if (SOLD.includes(name) && name !== current) return SB.wearItem(name);  // puts it on, if they bought it
     setTheme(name);
     return [`${span('g', '✓')} ${tr('theme.set', { name: span('m', name) })} ${swatch(name)}`];
   }, { prefix: true, usage: 'theme <name>' });

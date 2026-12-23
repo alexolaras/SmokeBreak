@@ -381,7 +381,9 @@
   const opts = (help, usageText) => ({ group, help, usage: usageText, prefix: !!usageText });
 
   SB.add(['market', 'mkt', 'chart'], args => market(args), opts(tr('help.market'), 'market [1m|5m|15m|30m|1h|4h|1d]'));
-  SB.add('buy', args => order('buy', args), opts(tr('help.buy'), 'buy <smk|$money|all> [@ <price>]'));
+  // `buy crown` is something from the shop (cmds/shop.js); an amount of SMK never starts with a letter, but for `all`
+  SB.add('buy', args => SB.buyItem && /^[a-z]/.test(args) && !/^all\b/.test(args) ? SB.buyItem(args) : order('buy', args),
+    opts(tr('help.buy'), 'buy <smk|$money|all> [@ <price>]'));
   SB.add('sell', args => order('sell', args), opts(tr('help.sell'), 'sell <smk|all> [@ <price>]'));
 
   SB.add('orders', async () => {
@@ -471,9 +473,9 @@
   SB.add(['rich', 'forbes'], async () => {
     await fetchView();
     if (!view.rich.length) return [span('d', tr('rich.nobody'))];
-    const w = Math.max(...view.rich.map(x => x.name.length));
+    const w = Math.max(...view.rich.map(x => x.name.length)) + 3;  // room for a badge
     return [span('m', `── ${tr('rich.title', { price: fmtPrice(view.last) })} ──`), ...view.rich.map((x, i) =>
-      `${['🥇', '🥈', '🥉'][i] || '  '} ${span(x.name === SB.state.me ? 'o' : 'c', esc(x.name.padEnd(w)))}  ${span('y', fmtMoney(x.worth).padStart(14))}  ${span('d', `${fmtMoney(x.money)} + ${fmtSmk(x.smk)} SMK${x.business ? ` + ${fmtMoney(x.business)} 🏭` : ''}`)}`)];
+      `${['🥇', '🥈', '🥉'][i] || '  '} ${SB.nameHtml(x.name, x.name === SB.state.me ? 'o' : 'c', w)}  ${span('y', fmtMoney(x.worth).padStart(14))}  ${span('d', `${fmtMoney(x.money)} + ${fmtSmk(x.smk)} SMK${x.business ? ` + ${fmtMoney(x.business)} 🏭` : ''}`)}`)];
   }, opts(tr('help.rich')));
 
   SB.add('ads', () => {

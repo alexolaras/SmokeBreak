@@ -50,7 +50,45 @@ const MARKET_HISTORY = 7 * 24 * 3600;  // the trades' pushes the page gets
 // how far settling resting orders saves where it got to (a restart checks this much again), and the most price ticks one
 // settle looks at: a longer stretch since the last check is looked at more coarsely, so no request replays months
 const SETTLE_SAVE_SECONDS = 60, MAX_SETTLE_TICKS = 100000;
-const ECONOMY = ['/api/order', '/api/cancel', '/api/give', '/api/payday', '/api/invest', '/api/collect', '/api/ads/watched'];
+const ECONOMY = ['/api/order', '/api/cancel', '/api/give', '/api/payday', '/api/invest', '/api/collect', '/api/ads/watched',
+  '/api/shop/buy', '/api/shop/wear'];
+// The shop: what money is for. Nobody gets what an item costs, so buying is the one thing that takes money out of the
+// economy. Prices in cents. A badge is an emoji after its owner's name and a name style how the name is written: everyone
+// sees them, one of each at a time. A react is one more emoji to put under chat messages, next to REACTIONS.
+// A theme only changes its owner's own page, which knows its colours.
+// The page draws a name style as the class n-<id> (index.html) and a theme from THEMES (cmds/fx.js); worker/shop.test.mjs
+// checks they exist. Taking an item out of here hides it from whoever has it. Emoji up to version 12: Windows 10 has no newer ones
+const SHOP = {
+  coffee: { kind: 'badge', icon: '☕', price: 5000 },
+  puff: { kind: 'badge', icon: '💨', price: 7500 },
+  clover: { kind: 'badge', icon: '🍀', price: 15000 },
+  duck: { kind: 'badge', icon: '🦆', price: 20000 },
+  clown: { kind: 'badge', icon: '🤡', price: 25000 },
+  fire: { kind: 'badge', icon: '🔥', price: 40000 },
+  skull: { kind: 'badge', icon: '💀', price: 75000 },
+  goat: { kind: 'badge', icon: '🐐', price: 250000 },
+  diamond: { kind: 'badge', icon: '💎', price: 1000000 },
+  crown: { kind: 'badge', icon: '👑', price: 2500000 },
+  menthol: { kind: 'name', price: 30000 },
+  ember: { kind: 'name', price: 60000 },
+  neon: { kind: 'name', price: 120000 },
+  gold: { kind: 'name', price: 500000 },
+  rainbow: { kind: 'name', price: 1500000 },
+  eyes: { kind: 'react', icon: '👀', price: 50000 },
+  poop: { kind: 'react', icon: '💩', price: 70000 },
+  puke: { kind: 'react', icon: '🤮', price: 85000 },
+  finger: { kind: 'react', icon: '🖕', price: 110000 },
+  sob: { kind: 'react', icon: '😭', price: 200000 },
+  moai: { kind: 'react', icon: '🗿', price: 500000 },
+  ash: { kind: 'theme', price: 20000 },
+  nicotine: { kind: 'theme', price: 40000 },
+  synthwave: { kind: 'theme', price: 80000 },
+  casino: { kind: 'theme', price: 150000 },
+};
+
+// the reactions to chat messages everyone has; the page gets the list from /api/state. serve.py has the same
+const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🚬'];
+const REACTED_MESSAGES = 200;  // how many of the newest messages come with their reactions: as many as the page keeps (MAX_CHAT)
 
 const json = (status, payload) => new Response(JSON.stringify(payload), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
@@ -128,7 +166,7 @@ export class Smoke extends DurableObject {
     this.wall = null;              // { cells: [hex digit per cell], v }, read once and kept; v counts the batches painted
     // Every poll needs the same chat, crew and RSVPs, so they are read once and kept until something is written
     // (the free plan allows 5M rows read a day; uncached, a poll reads about 100). Lost when the object sleeps, which is fine.
-    this.cached = null;            // { since, events, rsvp, people, bets }
+    this.cached = null;            // { since, events, rsvp, people, bets, looks, reactions }
     this.sessions = new Map();     // token hash -> { name ('' when unknown), seen }; cleared on login and logout
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS events (
@@ -143,6 +181,8 @@ export class Smoke extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS pins (name TEXT PRIMARY KEY, hash TEXT NOT NULL, seen REAL NOT NULL, tries INTEGER NOT NULL, locked_until REAL NOT NULL)');
     // one short-lived code per name lets another device of the same person log in
     this.sql.exec('CREATE TABLE IF NOT EXISTS link_codes (name TEXT PRIMARY KEY, code TEXT NOT NULL, expires REAL NOT NULL, tries INTEGER NOT NULL)');
+    // who put which emoji under which chat message (an event's id)
+    this.sql.exec('CREATE TABLE IF NOT EXISTS reactions (event INTEGER NOT NULL, name TEXT NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY (event, name, emoji))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS mutes (name TEXT PRIMARY KEY, until REAL NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS wall (id INTEGER PRIMARY KEY, cells TEXT NOT NULL, v INTEGER NOT NULL)');
     // the pot of the next break: what each person has in it, and when it is drawn
@@ -155,6 +195,9 @@ export class Smoke extends DurableObject {
       payday TEXT NOT NULL, last_ad REAL NOT NULL)`);
     // a cigarette business: what went into it (it never comes back out) and up to when it has paid out
     this.sql.exec('CREATE TABLE IF NOT EXISTS business (name TEXT PRIMARY KEY, invested INTEGER NOT NULL, paid_at REAL NOT NULL)');
+    // what each person bought in the shop, and whether they wear it: only badges and name styles, one of each
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS owned (name TEXT NOT NULL, item TEXT NOT NULL, kind TEXT NOT NULL, worn INTEGER NOT NULL,
+      PRIMARY KEY (name, item))`);
     // resting limit orders. qty is what is left; a buy holds escrow = costUp(price, qty) of its owner's money, a sell holds qty SMK
     this.sql.exec(`CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, side TEXT NOT NULL,
       price INTEGER NOT NULL, qty INTEGER NOT NULL, escrow INTEGER NOT NULL, at REAL NOT NULL)`);
@@ -171,6 +214,7 @@ export class Smoke extends DurableObject {
     if (!this.sql.exec('SELECT 1 FROM users LIMIT 1').toArray().length)
       for (const name of FIRST_CREW) this.sql.exec('INSERT INTO users (name, created_at) VALUES (?, ?)', name, Date.now() / 1000);
     this.sql.exec('DELETE FROM events WHERE at < ?', Date.now() / 1000 - KEEP_SECONDS);
+    this.sql.exec('DELETE FROM reactions WHERE event < (SELECT MIN(id) FROM events)');
     // when each name's last socket closed, for "seen 5m ago"; written once per disconnect, never per message
     this.sql.exec('CREATE TABLE IF NOT EXISTS seen (name TEXT PRIMARY KEY, at REAL NOT NULL)');
     this.lastSeen = new Map(this.sql.exec('SELECT name, at FROM seen').toArray().map(r => [r.name, r.at]));
@@ -344,9 +388,18 @@ export class Smoke extends DurableObject {
         rsvp[r.who] = r.value;
       const people = this.sql.exec('SELECT name FROM users ORDER BY rowid LIMIT ?', MAX_CREW).toArray().map(r => r.name);
       const bets = Object.fromEntries(this.sql.exec('SELECT name, cigs FROM bets ORDER BY rowid').toArray().map(b => [b.name, b.cigs]));
-      this.cached = { since, events, rsvp, people, bets };
+      const looks = Object.create(null);  // no prototype: 'constructor' is a name someone can have
+      for (const o of this.sql.exec('SELECT name, item FROM owned WHERE worn = 1')) {
+        const item = SHOP[o.item];
+        if (item) (looks[o.name] ??= {})[item.kind] = item.icon ?? o.item;
+      }
+      // { message id: { emoji: [who, ...] } }, in the order they came
+      const reactions = {}, oldest = this.sql.exec("SELECT id FROM events WHERE kind = 'say' ORDER BY at DESC LIMIT 1 OFFSET ?", REACTED_MESSAGES - 1).toArray()[0];
+      for (const r of this.sql.exec('SELECT event, name, emoji FROM reactions WHERE event >= ? ORDER BY rowid', oldest?.id ?? 0))
+        ((reactions[r.event] ??= {})[r.emoji] ??= []).push(r.name);
+      this.cached = { since, events, rsvp, people, bets, looks, reactions };
     }
-    const { events, rsvp, people, bets } = this.cached;
+    const { events, rsvp, people, bets, looks, reactions } = this.cached;
     const now = Date.now() / 1000, presence = {};
     for (const [who, at] of this.lastSeen) presence[who] = { ago: Math.floor(now - at), left: true, typing: false, away: false, doing: '' };  // their last page closed
     for (const [who, p] of this.presence) presence[who] = { ago: Math.floor(now - p.seen), typing: p.typing, away: p.away, doing: p.doing };
@@ -361,7 +414,7 @@ export class Smoke extends DurableObject {
       l.doing ||= a.doing;
     }
     Object.assign(presence, live);
-    return { breaks: BREAKS, break_minutes: BREAK_MINUTES, people, rsvp, presence, events, pot: { draw_at: next, bets } };
+    return { breaks: BREAKS, break_minutes: BREAK_MINUTES, people, rsvp, presence, events, looks, react: REACTIONS, reactions, pot: { draw_at: next, bets } };
   }
 
   // ---------- the economy: wallets, gifts, payday, the cigarette business and the SMK/money market ----------
@@ -558,6 +611,51 @@ export class Smoke extends DurableObject {
     return b.pending;
   }
 
+  // GET /api/shop: everything for sale, and what the caller has of it
+  shopView(who) {
+    const items = Object.entries(SHOP).map(([id, item]) => ({ id, ...item }));
+    if (!who) return { items, me: null };
+    const owned = this.sql.exec('SELECT item, worn FROM owned WHERE name = ?', who).toArray();
+    return { items, me: { money: this.wallet(who).money, owned: owned.map(o => o.item), worn: owned.filter(o => o.worn).map(o => o.item) } };
+  }
+
+  // { item }: buys it and puts it on, or puts on one they have already; wearing 'off' takes everything off
+  shop(path, who, data) {
+    const id = String(data.item ?? ''), item = Object.hasOwn(SHOP, id) ? SHOP[id] : null, buying = path === '/api/shop/buy';
+    if (!buying && id === 'off') {
+      this.sql.exec('UPDATE owned SET worn = 0 WHERE name = ?', who);
+      this.cached = null;
+      return json(200, { worn: '' });
+    }
+    if (!item) return json(404, { error: 'no such item' });
+    const has = this.sql.exec('SELECT 1 FROM owned WHERE name = ? AND item = ?', who, id).toArray().length > 0;
+    if (buying) {
+      if (has) return json(409, { error: 'owned already' });
+      if (item.price > this.wallet(who).money) return json(409, { error: 'not enough money' });
+      this.move(who, -item.price, 0);
+      this.sql.exec('INSERT INTO owned (name, item, kind, worn) VALUES (?, ?, ?, 0)', who, id, item.kind);
+      this.addEvent(who, 'shop', `${item.icon ?? (item.kind === 'theme' ? '🎨' : '✨')} ${id}`);
+    } else if (!has) return json(409, { error: 'not yours' });
+    const wearable = item.kind === 'badge' || item.kind === 'name';
+    if (wearable) this.sql.exec('UPDATE owned SET worn = (item = ?) WHERE name = ? AND kind = ?', id, who, item.kind);
+    this.cached = null;
+    return json(200, { worn: wearable ? id : '' });
+  }
+
+  // { id, emoji, on }: puts an emoji of `who` under a chat message, or takes it back; returns the error, or null when it worked
+  react(who, { id, emoji, on }) {
+    if (!Number.isInteger(id) || typeof emoji !== 'string' || typeof on !== 'boolean') return json(400, { error: 'bad reaction' });
+    if (on) {
+      const item = Object.keys(SHOP).find(k => SHOP[k].kind === 'react' && SHOP[k].icon === emoji);
+      if (!item && !REACTIONS.includes(emoji)) return json(400, { error: 'bad reaction' });
+      if (item && !this.sql.exec('SELECT 1 FROM owned WHERE name = ? AND item = ?', who, item).toArray().length) return json(409, { error: 'reaction not yours' });
+      if (!this.sql.exec("SELECT 1 FROM events WHERE id = ? AND kind = 'say'", id).toArray().length) return json(404, { error: 'no such message' });
+      this.sql.exec('INSERT OR IGNORE INTO reactions (event, name, emoji) VALUES (?, ?, ?)', id, who, emoji);
+    } else this.sql.exec('DELETE FROM reactions WHERE event = ? AND name = ? AND emoji = ?', id, who, emoji);
+    this.cached = null;
+    return null;
+  }
+
   // the economy's writes; returns the response
   economy(path, who, data) {
     const now = Date.now() / 1000;
@@ -565,6 +663,7 @@ export class Smoke extends DurableObject {
     const badAmount = !(Number.isInteger(amount) && amount > 0 && amount <= MAX_AMOUNT);
     if (path === '/api/order') return this.placeOrder(who, data);
     if (path === '/api/cancel') return this.cancel(who, data);
+    if (path.startsWith('/api/shop/')) return this.shop(path, who, data);
     const w = this.wallet(who);
     if (path === '/api/give') {  // a gift shows in the chat, so a mute stops it like it stops say and poke
       const muted = this.mutedFor(who);
@@ -737,7 +836,7 @@ export class Smoke extends DurableObject {
     }
     // the chat keeps what they said, and a mute outlives the removal, so coming back doesn't end it
     // their wallet goes with them, and so does what their open orders held: it is part of the wallet, not given back
-    for (const table of ['users', 'pins', 'sessions', 'link_codes', 'seen', 'bets', 'wallets', 'business', 'orders'])
+    for (const table of ['users', 'pins', 'sessions', 'link_codes', 'seen', 'bets', 'wallets', 'business', 'orders', 'owned', 'reactions'])
       this.sql.exec(`DELETE FROM ${table} WHERE name = ?`, to);
     this.sql.exec("DELETE FROM events WHERE who = ? AND kind = 'rsvp'", to);
     this.sessions.clear();
@@ -758,7 +857,7 @@ export class Smoke extends DurableObject {
       this.sql.exec('INSERT OR REPLACE INTO link_codes (name, code, expires, tries) VALUES (?, ?, ?, 0)', who, code, Date.now() / 1000 + LINK_SECONDS);
       return json(200, { code, expires_in: LINK_SECONDS });
     }
-    if (path === '/api/say' || path === '/api/poke' || path === '/api/wall') {
+    if (path === '/api/say' || path === '/api/poke' || path === '/api/wall' || path === '/api/react') {
       const muted = this.mutedFor(who);
       if (muted) return muted;
     }
@@ -780,6 +879,9 @@ export class Smoke extends DurableObject {
       const to = String(data.to ?? '').toLowerCase();
       if (!NAME.test(to)) return json(400, { error: 'bad name' });
       this.addEvent(who, 'poke', to);
+    } else if (path === '/api/react') {
+      const error = this.react(who, data);
+      if (error) return error;
     } else if (path === '/api/bet') {
       if (!Number.isInteger(data.cigs) || data.cigs < 0 || data.cigs > MAX_BET) return json(400, { error: 'bad bet' });
       this.bet(who, data.cigs);
@@ -805,6 +907,7 @@ export class Smoke extends DurableObject {
       }
       if (url.pathname === '/api/wall') return json(200, this.wallSnapshot());  // guests may look
       if (url.pathname === '/api/market') return json(200, this.marketView(this.sessionName(tokenHash)));  // so may they here
+      if (url.pathname === '/api/shop') return json(200, this.shopView(this.sessionName(tokenHash)));      // and here
       if (url.pathname !== '/api/state') return json(404, { error: 'not found' });
       if (this.checkIn(this.sessionName(tokenHash), url.searchParams)) this.broadcast();
       return json(200, this.snapshot());
@@ -845,7 +948,7 @@ export class Smoke extends DurableObject {
     if (ECONOMY.includes(url.pathname)) {
       const res = this.economy(url.pathname, who, data);
       if (res.ok) {
-        if (url.pathname === '/api/give') this.broadcast();  // it is in the chat
+        if (url.pathname === '/api/give' || url.pathname.startsWith('/api/shop/')) this.broadcast();  // it is in the chat, or on a name
         this.ping();
       }
       return res;

@@ -10,7 +10,8 @@ break ends, the list starts fresh.
 
 - **RSVP**: `yes` / `no` (with a few escalating jokes for `no`), `schedule`, `time`, `status`
 - **Chat**: `chat` turns the whole terminal into the chat window, with a box to type in; `say <message>` sends one
-  message without leaving the prompt
+  message without leaving the prompt. Point at a message (or tap `☺+`) to react to it with an emoji: six are for everyone,
+  the shop sells more
 - **Live crew**: `poke`, `summon`, and presence that shows who is typing, away or running which command, pushed over
   WebSockets (with polling as a fallback)
 - **The pot**: `bet <0-20>` puts cigarettes on the next break, one cigarette is one ticket, and one winner takes them all
@@ -22,6 +23,10 @@ break ends, the list starts fresh.
   passes money or SMK on, `invest` puts money into a cigarette business that pays 10% of it a day (`collect`), and `ads`
   pays 10 money per ad watched to the end. Payday and ads share one budget of 2,000 a day for the whole crew, so
   throwaway names can't print money
+- **Shop**: `shop` sells badges (an emoji after your name), name styles, chat reactions and terminal themes for money. `buy <item>` buys
+  one and puts it on, `wear <item>` / `wear off` changes. Everyone sees badges and name styles in the chat, the crew bar,
+  `status` and `rich`; a theme is only for your own terminal. Nobody gets the money, so the shop is what takes it out of the
+  economy. The worker only, like the market
 - **SMK market**: `market [1m|5m|15m|30m|1h|4h|1d]` draws live candles, the book and the tape. `buy` / `sell` trade SMK at the market
   or with a limit (`buy 2 @ 95`), `orders`, `cancel`, `trades`, `wallet` and `rich` (worth counts money, SMK at the last trade, open orders and the cigarette business). The price is a formula of the time
   (`cmds/market-engine.js`): very volatile, with news jumps, and pushed by big trades. So any moment of its history can
@@ -42,13 +47,13 @@ Type `help` on the page for the full list. Some commands are hidden on purpose.
 | Path | What it is |
 | --- | --- |
 | `index.html` | The whole page: styles, the terminal, the core commands and the client for the API |
-| `cmds/*.js` | Command packs loaded after the page: `games`, `devops`, `fx`, `weather`, `wall`, `pot`, `news`, `market`, `catchphrase` |
+| `cmds/*.js` | Command packs loaded after the page: `games`, `devops`, `fx`, `weather`, `wall`, `pot`, `news`, `market`, `shop`, `catchphrase` |
 | `cmds/market-engine.js` | The SMK price formula, the bots' ladder and the candles, shared by the worker and the page |
 | `ads.html` | The ad network: watch an ad, get 10 money |
 | `i18n/strings.csv` | Every string the page shows, one column per language |
 | `i18n/sync-csv.mjs` | Checks the strings file against the code and refreshes its `file` and `line` columns |
 | `worker/index.js` | The API on Cloudflare Workers: one Durable Object (`Smoke`) with SQLite storage |
-| `worker/*.test.mjs` | Tests for logins, admin actions, live updates, the wall, the pot and the market |
+| `worker/*.test.mjs` | Tests for logins, admin actions, live updates, the wall, the pot, the market, the shop and the reactions |
 | `serve.py` | A small local server with the same core API, stored in `smoke.db` |
 | `wrangler.jsonc` | Cloudflare Workers configuration |
 | `.assetsignore` | Keeps everything but the page, the command packs and the strings out of the deployed assets |
@@ -93,6 +98,8 @@ node worker/live.test.mjs
 node worker/wall.test.mjs
 node worker/pot.test.mjs
 node worker/market.test.mjs
+node worker/shop.test.mjs
+node worker/react.test.mjs
 python3 -m py_compile serve.py
 node i18n/sync-csv.mjs
 npx -y wrangler@4.31.0 deploy --dry-run --outdir dist
@@ -120,6 +127,8 @@ npx wrangler secret put SMOKE_KEY
 | Break times and length | `BREAKS` and `BREAK_MINUTES` in `worker/index.js` and `serve.py` (the page reads them from `/api/state`) |
 | Time zone for breaks | `TZ_NAME` in `wrangler.jsonc` (currently `Europe/Bucharest`) |
 | Admins | `ADMINS` in `worker/index.js`. Only add a name that already has a PIN: whoever claims it becomes the admin |
+| Shop items and prices | `SHOP` in `worker/index.js`. A name style also needs a `.n-<id>` class in `index.html`, a theme its colours in `THEMES` and its id in `SOLD` in `cmds/fx.js`; `shop.about.<id>` in the strings is its description |
+| Reactions everyone has | `REACTIONS` in `worker/index.js` and `serve.py` (the page gets them from `/api/state`) |
 | Starting crew | `FIRST_CREW` in `worker/index.js` and `serve.py` |
 | Interface language | Picked from `localStorage['sb-lang']`, then the browser's languages, then English |
 

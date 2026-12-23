@@ -60,7 +60,7 @@
     #cmd { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--fg); font: inherit; caret-color: var(--orange); }
 
     .status { display: flex; flex-wrap: wrap; font-size: 12px; white-space: nowrap; background: rgba(0,0,0,.28); border-top: 1px solid rgba(255,255,255,.06); }
-    .status span { padding: .35rem .8rem; flex-shrink: 0; }
+    .status > span { padding: .35rem .8rem; flex-shrink: 0; }
     .status .mode { background: var(--orange); color: #1a1b26; font-weight: 700; transition: background .4s; }
     .going .status .mode { background: var(--green); }
     .status .net { color: var(--mag); }
@@ -88,6 +88,25 @@
     #chatBox::placeholder { color: var(--dim); opacity: 1; }
     #chatBox:focus { border-color: var(--orange); }
 
+    /* reactions after a chat message, the button that adds one, and the emoji it offers */
+    .rx {
+      margin-left: .4rem; padding: 0 .4rem; font: inherit; font-size: 12px; line-height: 1.3; color: var(--dim); cursor: pointer; user-select: none;
+      background: rgba(127,127,127,.12); border: 1px solid rgba(127,127,127,.35); border-radius: 999px;
+    }
+    .rx:hover { background: rgba(127,127,127,.3); }
+    .rx[aria-pressed="true"] { color: var(--fg); border-color: var(--orange); }
+    .rx.add { opacity: 0; }
+    .line:hover > .rx.add, .picking > .rx.add, .rx.add:focus-visible { opacity: 1; }
+    @media (hover: none) { .rx { padding: .15rem .6rem; } .rx.add { opacity: .7; } }
+    .picking { background: rgba(127,127,127,.15); border-radius: 6px; }
+    #reactPicker { inset: auto; margin: 0; padding: .35rem; color: var(--fg); background: var(--bg); border: 1px solid rgba(127,127,127,.45); border-radius: 10px; box-shadow: 0 10px 30px -8px rgba(0,0,0,.6); }
+    #reactPicker:popover-open { display: grid; grid-template-columns: repeat(6, auto); gap: .15rem; }
+    #reactPicker button { width: 2.3rem; height: 2.3rem; padding: 0; font: inherit; font-size: 19px; line-height: 1; background: none; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+    #reactPicker button:hover { background: rgba(127,127,127,.25); }
+    #reactPicker button[aria-pressed="true"] { border-color: var(--orange); }
+    #reactPicker button[data-buy] { filter: grayscale(1); opacity: .45; }
+    .rx:focus-visible, #reactPicker button:focus-visible { outline: 2px solid var(--orange); outline-offset: 1px; }
+
     .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
     .chips button, .dock {
       font: inherit; font-size: 13px; color: var(--fg); cursor: pointer;
@@ -102,9 +121,19 @@
     .g { color: var(--green); } .y { color: var(--yellow); } .r { color: var(--red); } .b { color: var(--blue); }
     .m { color: var(--mag); } .c { color: var(--cyan); } .o { color: var(--orange); } .d { color: var(--dim); }
 
+    /* the name styles from the shop, by item id (SHOP in worker/index.js). Only the theme's colours, so they are readable on every theme */
+    .n-ember { color: var(--orange); animation: glow 1.2s ease-in-out infinite alternate; }
+    .n-neon { color: var(--mag); text-shadow: 0 0 5px, 0 0 14px; }
+    .n-menthol, .n-gold, .n-rainbow { background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .n-menthol { background-image: linear-gradient(90deg, var(--cyan), var(--green), var(--cyan)); }
+    .n-gold { background-image: linear-gradient(90deg, var(--yellow) 35%, var(--fg) 50%, var(--yellow) 65%); font-weight: 700; animation: shine 3s linear infinite; }
+    .n-rainbow { background-image: linear-gradient(90deg, var(--red), var(--orange), var(--yellow), var(--green), var(--cyan), var(--blue), var(--mag), var(--red)); animation: shine 4s linear infinite; }
+
     @keyframes drift { to { transform: translate(8vmax, 6vmax) scale(1.15); } }
     @keyframes ember { to { color: #ffd000; text-shadow: 0 0 10px #ff6a00, 0 0 22px #ff2e63; } }
     @keyframes pop { from { scale: .6; opacity: 0; } }
+    @keyframes glow { to { text-shadow: 0 0 6px var(--red), 0 0 16px var(--orange); } }
+    @keyframes shine { to { background-position: -200% 0; } }
     @keyframes shake {
       20%, 60% { transform: translateX(-10px) rotate(-.6deg); }
       40%, 80% { transform: translateX(10px) rotate(.6deg); }
@@ -135,6 +164,7 @@
           <button type="button" id="chatClose" data-i18n="chat.close"></button>
         </div>
         <div class="out" id="chatLog" role="log" aria-live="polite"></div>
+        <div id="reactPicker" popover role="group" data-i18n-label="react.pick"></div>
         <div class="chat-note" id="chatNote" role="status"></div>
         <form class="prompt" id="chatForm">
           <input id="chatBox" maxlength="200" autocomplete="off" data-i18n-label="chat.placeholder">
@@ -165,6 +195,7 @@
       <button type="button" data-cmd="schedule">schedule</button>
       <button type="button" data-cmd="summon">summon</button>
       <button type="button" data-cmd="wall">wall</button>
+      <button type="button" data-cmd="shop">shop</button>
       <button type="button" data-cmd="help">help</button>
     </nav>
   </main>
@@ -275,8 +306,14 @@
     L10n.apply();
 
     // people: the crew from the server's users table; this default only lasts until the first snapshot (or for good offline)
-    const state = { me: stored('sb-me'), going: false, online: false, rsvp: {}, presence: {}, events: [], people: ['victor', 'dan', 'vlad'], pot: { draw_at: 0, bets: {} } };
-    const psHtml = () => `${esc(state.me || tr('common.guest'))}@office <b>~/smoke-break</b> ❯`;
+    const state = { me: stored('sb-me'), going: false, online: false, rsvp: {}, presence: {}, events: [], people: ['victor', 'dan', 'vlad'], looks: {}, react: [], reactions: {}, pot: { draw_at: 0, bets: {} } };
+    // a name the way its owner dressed it in the shop (cmds/shop.js): their name style instead of cls, then their badge.
+    // width: columns to fill, for lists; an emoji takes two
+    function nameHtml(p, cls = '', width = 0) {
+      const { name, badge } = Object.hasOwn(state.looks, p) ? state.looks[p] : {};
+      return span(name ? `n-${esc(name)}` : cls, esc(p)) + (badge ? ` ${esc(badge)}` : '') + ' '.repeat(Math.max(0, width - p.length - (badge ? 3 : 0)));
+    }
+    const psHtml = () => `${state.me ? nameHtml(state.me) : tr('common.guest')}@office <b>~/smoke-break</b> ❯`;
     const promptLine = () => `<span class="ps">${psHtml()}</span> `;
 
     // ---------- output helpers ----------
@@ -423,10 +460,12 @@
       return x.away ? tr('presence.away') : tr('presence.online');
     }
     const rsvpMark = p => state.rsvp[p] === 'yes' ? ' ✓' : state.rsvp[p] === 'no' ? ' ✗' : '';
+    let shownCrew = '';
     function renderCrew() {
       const others = Object.keys(state.presence).filter(p => isHere(state.presence[p]));
       const names = [...new Set([...state.people, ...(state.me ? [state.me] : []), ...others])];
-      $('crew').textContent = names.map(p => state.online ? `${p}${rsvpMark(p)}: ${presenceText(p)}` : `${p}: ${rsvpLabel(p) || '?'}`).join(' · ');
+      const html = names.map(p => nameHtml(p) + (state.online ? `${rsvpMark(p)}: ${esc(presenceText(p))}` : `: ${rsvpLabel(p) || '?'}`)).join(' · ');
+      if (html !== shownCrew) $('crew').innerHTML = shownCrew = html;  // the same again would restart the names' animations
     }
 
     function setGoing(on) {
@@ -446,7 +485,7 @@
     let lastId = 0;
     const API_KEY = new URLSearchParams(location.hash.slice(1)).get('k') || '';  // only checked when serve.py runs with SMOKE_KEY
     // refusals that get a friendly line instead of a segfault
-    const NUDGES = { muted: 'mute.nudge', 'no such user': 'admin.no-user', 'is an admin': 'admin.immune', 'bad bet': 'bet.bad', 'pot not ready': 'draw.not-ready' };
+    const NUDGES = { muted: 'mute.nudge', 'no such user': 'admin.no-user', 'is an admin': 'admin.immune', 'bad bet': 'bet.bad', 'pot not ready': 'draw.not-ready', 'reaction not yours': 'react.not-yours' };
     // what a muted person reads: a random reason (a new one for every message they try to send) and the time left
     const MUTE_REASONS = L10n.list('mute.reason');
     const muteVars = seconds => ({ reason: pick(MUTE_REASONS), left: `${Math.floor(seconds / 60)}:${pad(seconds % 60)}` });
@@ -464,14 +503,14 @@
 
     function timeOf(e) { const d = new Date(e.at * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 
-    const sayLine = e => `<span class="d">${timeOf(e)}</span> <span class="${e.who === state.me ? 'g' : 'c'}">${esc(e.who)}</span>: ${esc(e.value)}`;
+    const sayLine = e => `<span class="d">${timeOf(e)}</span> ${nameHtml(e.who, e.who === state.me ? 'g' : 'c')}: ${esc(e.value)}`;
     function printEvent(e) {
-      const who = `<span class="c">${esc(e.who)}</span>`, time = `<span class="d">${timeOf(e)}</span>`;
+      const who = nameHtml(e.who, 'c'), time = `<span class="d">${timeOf(e)}</span>`;
       if (e.kind === 'say') print(sayLine(e));
       else if (e.kind === 'rsvp') print(e.value === 'yes' ? `${time} <span class="g">✓</span> ${tr('event.going', { who })}` : `${time} <span class="r">✗</span> ${tr('event.said-no', { who })} <span class="d">${tr('event.shame')}</span>`);
       else if (e.kind === 'poke') {
         const mine = e.value === state.me;
-        const target = `<span class="${mine ? 'o' : 'c'}">${esc(e.value)}</span>`;
+        const target = nameHtml(e.value, mine ? 'o' : 'c');
         print(`${time} 👉 ${tr('event.poked', { who, target })}${mine ? ` <span class="o">${tr('event.poked-you', { time: nextBreak().label })}</span>` : ''}`);
         if (mine && e.who !== state.me) shake();
       } else if (e.kind === 'mute' || e.kind === 'remove') {
@@ -483,7 +522,8 @@
         if (mine && e.kind === 'remove') setMe('');  // the server has already logged this name out
       } else if (e.kind === 'bet') print(`${time} 🎲 ${e.value === '0' ? tr('event.bet-back', { who }) : tr('event.bet', { who, n: span('y', e.value) })}`);
       else if (e.kind === 'draw') printDraw(e);
-      else if (e.kind === 'give') print(`${time} 🎁 ${giftText(e, who, target => `<span class="${target === state.me ? 'o' : 'c'}">${esc(target)}</span>`)}`);
+      else if (e.kind === 'give') print(`${time} 🎁 ${giftText(e, who, target => nameHtml(target, target === state.me ? 'o' : 'c'))}`);
+      else if (e.kind === 'shop') print(`${time} 🛍️ ${tr('event.bought', { who, item: span('y', esc(e.value)) })}`);
     }
 
     // a gift's value is "<to> <money|smk> <amount>", the amount in cents or thousandths of a SMK
@@ -561,6 +601,7 @@
       if (e.kind === 'mute') { const [target, min] = e.value.split(' '); return tr('event.muted', { who: e.who, target, min }); }
       if (e.kind === 'remove') return tr('event.removed', { who: e.who, target: e.value });
       if (e.kind === 'give') return giftText(e, e.who, to => to === state.me ? tr('common.you') : to);
+      if (e.kind === 'shop') return tr('event.bought', { who: e.who, item: e.value });
       if (e.kind === 'bet') return e.value === '0' ? tr('event.bet-back', { who: e.who }) : tr('event.bet', { who: e.who, n: e.value });
       if (e.kind === 'draw') {
         const bets = JSON.parse(e.value);  // who won stays a secret until they look at the page
@@ -582,11 +623,26 @@
     chatBox.placeholder = tr('chat.placeholder');
     chatLog.dataset.empty = tr('chat.silence');
 
+    const chatAtEnd = () => chatLog.scrollHeight - chatLog.scrollTop - chatLog.clientHeight < 40;
+    // a message in the window: as in the terminal, then its reactions and the button that adds one
+    const chatHtml = e => sayLine(e) + Object.entries(state.reactions[e.id] || {}).map(([emoji, names]) =>
+      `<button type="button" class="rx" data-emoji="${esc(emoji)}" aria-pressed="${names.includes(state.me)}" title="${esc(names.join(', '))}">${esc(emoji)} ${names.length}</button>`).join('')
+      + (state.react.length ? `<button type="button" class="rx add" aria-label="${esc(tr('react.add'))}" title="${esc(tr('react.add'))}">☺+</button>` : '');
+    // the messages again whose reactions, or how a name in them looks, changed
+    function redrawChat() {
+      const atEnd = chatAtEnd();
+      [...chatLog.children].forEach((line, i) => {
+        const html = chatHtml(chat[i]);
+        if (line.html !== html) line.innerHTML = line.html = html;
+      });
+      if (atEnd) chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
     function addChat(e) {
-      const atEnd = chatLog.scrollHeight - chatLog.scrollTop - chatLog.clientHeight < 40;  // don't pull down someone reading older ones
+      const atEnd = chatAtEnd();  // don't pull down someone reading older ones
       const d = document.createElement('div');
       d.className = 'line';
-      d.innerHTML = sayLine(e);
+      d.innerHTML = d.html = chatHtml(e);
       chatLog.append(d);
       chat.push(e);
       if (chat.length > MAX_CHAT) { chat.shift(); chatLog.firstChild.remove(); }
@@ -636,8 +692,76 @@
         chatNote(err.nudge ? span('y', esc(err.message)) : span('r', tr('chat.failed', { error: esc(err.message) })));
       }
     });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) closeChat(); });
+    // Escape with the reactions open closes only those; the browser does that
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing && !picking) closeChat(); });
     $('chatClose').addEventListener('click', closeChat);
+
+    // ---------- reactions: the server sends the emoji everyone has (state.react), the shop sells more ----------
+    const picker = $('reactPicker');
+    let picking = 0;       // id of the message the picker is open for
+    let shopReacts = [];   // the shop's, as of the last time the picker opened: { id, icon, price, mine }
+    const reacted = (id, emoji) => (state.reactions[id]?.[emoji] || []).includes(state.me);
+    // back to typing, but not on a phone, where that opens the keyboard
+    const backToBox = () => { if (matchMedia('(hover: hover)').matches) chatBox.focus(); };
+
+    async function react(id, emoji) {
+      if (!state.me) return chatNote(span('y', loginFirst()[0]));
+      chatNote();
+      try { applyState(await api('/api/react', { who: state.me, id, emoji, on: !reacted(id, emoji) })); }
+      catch (err) { chatNote(err.nudge ? span('y', esc(err.message)) : span('r', tr('react.failed', { error: esc(err.message) }))); }
+    }
+
+    function fillPicker(line) {
+      const button = (emoji, attrs) => `<button type="button" data-emoji="${esc(emoji)}" aria-pressed="${reacted(picking, emoji)}" ${attrs}>${esc(emoji)}</button>`;
+      picker.innerHTML = state.react.map(emoji => button(emoji, '')).join('') + shopReacts.map(x => {
+        if (x.mine) return button(x.icon, '');
+        const label = esc(tr('react.locked', { emoji: x.icon, price: (x.price / 100).toLocaleString('en-US') }));
+        return button(x.icon, `data-buy="${esc(x.id)}" title="${label}" aria-label="${label}"`);
+      }).join('');
+      // over the button that opened it, or under it when there is no room
+      const at = line.querySelector('.add').getBoundingClientRect(), top = at.top - picker.offsetHeight - 6;
+      picker.style.left = `${Math.max(8, Math.min(at.left, innerWidth - picker.offsetWidth - 8))}px`;
+      picker.style.top = `${top < 8 ? at.bottom + 6 : top}px`;
+    }
+
+    async function openPicker(line, id) {
+      if (!state.me) return chatNote(span('y', loginFirst()[0]));
+      chatLog.querySelectorAll('.picking').forEach(l => l.classList.remove('picking'));
+      line.classList.add('picking');
+      picking = id;
+      picker.togglePopover(true);  // it may still be open for another message
+      fillPicker(line);
+      picker.firstChild.focus();
+      const shop = await api('/api/shop').catch(() => null);  // serve.py has none
+      const reacts = (shop?.items || []).filter(x => x.kind === 'react').map(x => ({ ...x, mine: !!shop.me?.owned.includes(x.id) }));
+      if (JSON.stringify(reacts) === JSON.stringify(shopReacts)) return;
+      shopReacts = reacts;
+      if (picking !== id || !line.isConnected) return;
+      const at = [...picker.children].indexOf(document.activeElement);
+      fillPicker(line);
+      picker.children[at]?.focus();
+    }
+    picker.addEventListener('toggle', e => {
+      if (e.newState !== 'closed') return;
+      picking = 0;
+      chatLog.querySelector('.picking')?.classList.remove('picking');
+    });
+    picker.addEventListener('click', e => {
+      const b = e.target.closest('button'), id = picking;
+      if (!b) return;
+      picker.hidePopover();
+      if (b.dataset.buy) chatNote(span('y', `${esc(b.title)}. ${tr('react.buy', { cmd: span('c', `buy ${esc(b.dataset.buy)}`) })}`));
+      else react(id, b.dataset.emoji);
+      backToBox();
+    });
+    chatLog.addEventListener('click', e => {
+      const b = e.target.closest('.rx');
+      if (!b) return;
+      const line = b.parentElement, { id } = chat[[...chatLog.children].indexOf(line)];
+      if (!b.dataset.emoji) return openPicker(line, id);
+      react(id, b.dataset.emoji);
+      backToBox();
+    });
 
     function applyState(s, quiet = false) {
       if (Array.isArray(s.breaks) && s.breaks.length && s.breaks.every(b => /^\d\d:\d\d$/.test(b))) BREAKS = s.breaks;
@@ -646,6 +770,14 @@
       state.rsvp = s.rsvp || {};
       state.presence = s.presence || {};
       presenceAt = Date.now();
+      const looks = s.looks || {};
+      if (JSON.stringify(looks) !== JSON.stringify(state.looks)) {  // someone changed clothes, maybe you
+        state.looks = looks;
+        $('ps').innerHTML = psHtml();
+      }
+      state.react = s.react || [];
+      state.reactions = s.reactions || {};
+      redrawChat();
       state.events = s.events || [];
       const lastChat = chat.at(-1)?.id || 0;
       if (s.pot) state.pot = s.pot;
@@ -1019,7 +1151,7 @@
       const r = rsvpLabel(p);
       const row = (label, value) => `  ${tr(label).padEnd(10)}${value}`;
       return [
-        `<span class="c">${esc(p)}</span>`,
+        nameHtml(p, 'c'),
         row('profile.rsvp', r ? `<span class="${state.rsvp[p] === 'yes' ? 'g' : 'r'}">${r}</span>` : `<span class="y">${tr('profile.thinking')}</span>`),
         row('profile.status', state.online ? esc(presenceText(p)) : `<span class="d">${tr('profile.offline')}</span>`),
         row('profile.lighter', L10n.has('profile.lighter.' + p) ? tr('profile.lighter.' + p) : tr('profile.lighter-unknown')),
@@ -1139,7 +1271,7 @@
           : state.rsvp[p] === 'no' ? `<span class="r">${tr('status.said-no').padEnd(11)}</span>`
           : `<span class="y">${tr('status.undecided').padEnd(11)}</span>`;
         const seen = state.online ? ` <span class="c">${esc(presenceText(p))}</span>` : '';
-        return `${esc(p.padEnd(10))}${answer}${seen}${p === state.me ? ` <span class="d">${tr('common.you-paren')}</span>` : ''}`;
+        return `${nameHtml(p, '', 10)}${answer}${seen}${p === state.me ? ` <span class="d">${tr('common.you-paren')}</span>` : ''}`;
       }).concat(state.online ? [] : [`<span class="d">${tr('status.local')}</span>`]);
     }, { group: G, help: tr('help.status') });
     add('excuse', () => {
@@ -1285,7 +1417,7 @@
     }
 
     window.SB = {
-      add, print, esc, span, pick, sleep, step, progress, ask, shake,
+      add, print, esc, span, nameHtml, pick, sleep, step, progress, ask, shake,
       boostSmoke: n => { boost = n; },
       nextBreak,
       api, ensureMe, listen,
@@ -1307,7 +1439,7 @@
   (async () => {
     await L10n.load('i18n/strings.csv');
     startApp();
-    for (const src of ['cmds/games.js', 'cmds/devops.js', 'cmds/fx.js', 'cmds/weather.js', 'cmds/wall.js', 'cmds/pot.js', 'cmds/news.js', 'cmds/market.js', 'cmds/catchphrase.js'])
+    for (const src of ['cmds/games.js', 'cmds/devops.js', 'cmds/fx.js', 'cmds/weather.js', 'cmds/wall.js', 'cmds/pot.js', 'cmds/news.js', 'cmds/market.js', 'cmds/shop.js', 'cmds/catchphrase.js'])
       await loadScript(src).catch(err => console.error('smoke-break:', err.message));  // a missing pack leaves the others working
     SB.boot();
   })();
