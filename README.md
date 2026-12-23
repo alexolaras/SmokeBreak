@@ -9,8 +9,10 @@ break ends, the list starts fresh.
 ## Features
 
 - **RSVP**: `yes` / `no` (with a few escalating jokes for `no`), `schedule`, `time`, `status`
-- **Live crew**: chat (`say`, `chat`), `poke`, `summon`, and presence that shows who is typing, away or running which
-  command, pushed over WebSockets (with polling as a fallback)
+- **Chat**: `chat` opens a chat window next to the terminal, with a box to type in; `say <message>` sends one message
+  without leaving the prompt
+- **Live crew**: `poke`, `summon`, and presence that shows who is typing, away or running which command, pushed over
+  WebSockets (with polling as a fallback)
 - **Logins**: `login <name>` with a 4-digit PIN, `link` for a one-time code to log in on another device, and a session
   cookie that lasts up to 400 days
 - **Admins**: `mute <name> <1|5|15>` and `remove <name>`, for the names in `ADMINS`
