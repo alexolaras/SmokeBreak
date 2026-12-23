@@ -903,16 +903,16 @@ wallet.business,cmds/market.js,420,"cigarette business: {invested} in it, {pendi
 wallet.payday-ready,cmds/market.js,422,payday is ready: {cmd}
 give.done,cmds/market.js,433,gave {what} to {who}
 payday.paid,cmds/market.js,439,payday! {money} deposited. see you tomorrow.
-invest.done,cmds/market.js,450,put {money} into your cigarette business ({total} in total). no refunds.
-invest.rate,cmds/market.js,452,"it pays {rate}% a day: {daily} a day, forever. collect cashes in."
-business.none,cmds/market.js,460,"no cigarette business yet. {cmd} starts one: it pays {rate}% of what you put in, every day."
-business.status,cmds/market.js,462,"cigarette business: {invested} in it, earning {daily} a day"
-business.pending,cmds/market.js,463,{money} ready. {cmd} cashes it in.
+invest.done,cmds/market.js,450,put {money} into your cigarette business ({total} in total).
+invest.rate,cmds/market.js,452,"it pays {rate}% a day: {daily} a day. collect cashes in, divest takes it back out."
+business.none,cmds/market.js,459,"no cigarette business yet. {cmd} starts one: it pays {rate}% of what you put in, every day."
+business.status,cmds/market.js,478,"cigarette business: {invested} in it, earning {daily} a day"
+business.pending,cmds/market.js,479,{money} ready. {cmd} cashes it in.
 collect.paid,cmds/market.js,451,collected {money} from the cigarette business
-collect.nothing,cmds/market.js,470,nothing to collect yet. the cigarettes are still being rolled.
-rich.nobody,cmds/market.js,475,nobody has a wallet yet. type wallet.
-rich.title,cmds/market.js,477,richest smokers (SMK @ {price})
-ads.opening,cmds/market.js,483,opening the ad network… 10 money an ad.
+collect.nothing,cmds/market.js,487,nothing to collect yet. the cigarettes are still being rolled.
+rich.nobody,cmds/market.js,492,nobody has a wallet yet. type wallet.
+rich.title,cmds/market.js,494,richest smokers (SMK @ {price})
+ads.opening,cmds/market.js,500,opening the ad network… 10 money an ad.
 help.market,cmds/market.js,383,"live SMK/money chart, book and tape. candles of 1m, 5m, 15m, 30m, 1h, 4h or 1d"
 help.buy,cmds/market.js,386,"buy SMK: an amount, $money or all; add @ price for a limit order. or buy something from the shop"
 help.sell,cmds/market.js,387,"sell SMK, or all of it; add @ price for a limit order"
@@ -923,10 +923,10 @@ help.wallet,cmds/market.js,424,"your money, your SMK and what it is all worth"
 help.give,cmds/market.js,434,give someone money or SMK
 help.payday,cmds/market.js,440,"100 money, once a day"
 help.invest,cmds/market.js,454,put money into a cigarette business that pays 10% a day
-help.business,cmds/market.js,465,how your cigarette business is doing
-help.collect,cmds/market.js,471,cash in what your cigarette business earned
-help.rich,cmds/market.js,479,the richest smokers
-help.ads,cmds/market.js,484,"watch ads, 10 money each"
+help.business,cmds/market.js,482,how your cigarette business is doing
+help.collect,cmds/market.js,488,cash in what your cigarette business earned
+help.rich,cmds/market.js,496,the richest smokers
+help.ads,cmds/market.js,501,"watch ads, 10 money each"
 group.money,index.html,1169,money
 event.gave,index.html,534,{who} gave {target} {what}
 doing.market,index.html,445,watching the charts 📈
@@ -1051,3 +1051,10 @@ news.reactions-date,cmds/news.js,15,Dec 23
 news.reactions.1,cmds/news.js,15,"point at a message, press ☺+ and pick an emoji. click one that is there to join in, or to take yours back"
 news.reactions.2,cmds/news.js,15,"six more reactions for sale. locked ones show in grey, so you know what you are missing"
 shop.about.sob,cmds/shop.js,36,for when 😢 is not enough
+help.divest,cmds/market.js,470,take money back out of your cigarette business
+doing.divest,index.html,445,pulling out of cigarettes
+divest.done,cmds/market.js,465,took {money} out of your cigarette business
+divest.left,cmds/market.js,467,"{left} is still in it, earning {daily} a day."
+divest.closed,cmds/market.js,467,the cigarette business is closed. the lungs of the office thank you.
+divest.too-much,cmds/market.js,52,there isn't that much in your cigarette business. see: business
+business.take-out,cmds/market.js,480,{cmd} takes money back out.

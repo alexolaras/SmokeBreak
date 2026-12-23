@@ -259,6 +259,27 @@ assert.deepEqual((await eve.me()).business, { invested: 100000, pending: 0 }, 'n
 now += DAY;
 assert.equal((await eve.me()).business.pending, 10000);
 
+// ---------- taking money back out of the business: all of what is asked for, after paying out what it earned ----------
+const wealth = async () => { const m = await eve.me(); return m.money + m.business.invested + m.business.pending; };
+const eveMoney = (await eve.me()).money, eveWealth = await wealth();
+for (const amount of [0, -5, 1.5, 'all', undefined]) assert.equal((await eve.call('/api/divest', { amount })).error, 'bad amount', String(amount));
+assert.equal((await eve.call('/api/divest', { amount: 100001 })).error, 'not enough invested', 'what it earned is not in it');
+assert.deepEqual(await eve.call('/api/divest', { amount: 30000 }), { status: 200, divested: 30000, paid: 10000 });
+assert.deepEqual([(await eve.me()).money, (await eve.me()).business], [eveMoney + 40000, { invested: 70000, pending: 0 }]);
+assert.equal(await wealth(), eveWealth, 'nothing made or lost');
+now += DAY;
+assert.equal((await eve.me()).business.pending, 7000, 'the rest earns at its own size');
+assert.deepEqual(await eve.call('/api/divest', { amount: 70000 }), { status: 200, divested: 70000, paid: 7000 }, 'everything');
+now += DAY;
+assert.deepEqual((await eve.me()).business, { invested: 0, pending: 0 }, 'closed: it earns nothing');
+assert.equal((await eve.me()).money, eveMoney + 117000);
+assert.equal((await eve.call('/api/divest', { amount: 1 })).error, 'not enough invested');
+assert.equal((await dan.call('/api/divest', { amount: 1 })).error, 'not enough invested', 'nor for someone who never had one');
+assert.equal((await guest.call('/api/divest', { amount: 1 })).status, 401);
+await eve.call('/api/invest', { amount: 10000 });
+now += DAY;
+assert.deepEqual((await eve.me()).business, { invested: 10000, pending: 1000 }, 'and it can start again');
+
 // a muted person can't give either: a gift is a line in the chat
 assert.equal((await alex.call('/api/mute', { to: 'dan', minutes: 1 })).status, 200);
 const muted = await dan.give('alex', 'money', 1);
