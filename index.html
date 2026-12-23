@@ -68,10 +68,11 @@
     .status .clock { color: var(--yellow); }
     .status .crew { order: 1; flex: 1 1 100%; white-space: normal; color: var(--cyan); border-top: 1px solid rgba(255,255,255,.06); }
 
-    /* the chat: it turns the whole terminal into the chat window, the way the wall does */
+    /* the chat: it turns the terminal into the chat window, at the size the terminal has */
     .chat { display: none; flex: 1; min-height: 0; flex-direction: column; }
     .chatting > .out, .chatting > .prompt { display: none; }
     .chatting > .chat { display: flex; }
+    .chatting ~ .chips { visibility: hidden; }  /* no command runs until the chat is left */
     .chat-bar { display: flex; align-items: center; justify-content: space-between; padding: .5rem .9rem; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 12px; }
     .chat-bar button { font: inherit; line-height: 1.4; color: var(--fg); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 6px; padding: .1rem .5rem; cursor: pointer; }
     .chat-bar button:hover { background: rgba(255,255,255,.13); }
@@ -572,7 +573,7 @@
       document.title = missed ? `(${missed}) ${latest}` : document.hidden ? tr('title.hidden', { time: nextBreak().label }) : TITLE;
     }
 
-    // ---------- chat window: `chat` turns the whole terminal into it, like `wall`; Esc or the red light leaves ----------
+    // ---------- chat window: `chat` turns the terminal into it, like `wall` but at its own size; Esc or the red light leaves ----------
     const MAX_CHAT = 200;
     const chatLog = $('chatLog'), chatBox = $('chatBox');
     const chat = [];  // the messages in the window, oldest first; it fills while closed too, and survives a reload
@@ -604,11 +605,10 @@
       inTerminal = chat.at(-1).id;
     }
 
-    let leftChat = null, wasMax = false;
+    let leftChat = null;
     // resolves when the chat is left: until then the `chat` command is still running, so the crew sees who is in it
     function openChat() {
-      wasMax = win.classList.contains('max');
-      win.classList.add('max', 'chatting');
+      win.classList.add('chatting');
       chatLog.scrollTop = chatLog.scrollHeight;
       chatBox.focus();
       return new Promise(res => { leftChat = res; });
@@ -616,7 +616,6 @@
     function closeChat() {
       if (!chatOpen()) return;
       win.classList.remove('chatting');
-      if (!wasMax) win.classList.remove('max');
       chatNote();
       printRecentChat(inTerminal);
       out.scrollTop = out.scrollHeight;  // what was printed meanwhile could not scroll a hidden terminal
