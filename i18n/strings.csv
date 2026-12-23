@@ -806,57 +806,57 @@ wall.guest,cmds/wall.js,157,just looking. {cmd} to paint
 wall.here,cmds/wall.js,160,also here: {names}
 wall.offline,cmds/wall.js,363,"the wall lives on the server, and this page has none. {cmd} starts one"
 wall.left,cmds/wall.js,366,"back in the terminal. the wall keeps everything, see it again with {cmd}"
-help.news,cmds/news.js,47,what's new in this terminal
-news.title,cmds/news.js,42,release notes
-news.new,cmds/news.js,34,new
-news.new-label,cmds/news.js,56,new:
-news.details,cmds/news.js,56,type {cmd} for the details.
-news.older,cmds/news.js,44,older: {cmd}
-news.chat-title,cmds/news.js,14,a window for the chat
-news.chat-date,cmds/news.js,14,Dec 23
-news.chat.1,cmds/news.js,14,"turns the whole terminal into the chat, with a box to type in. esc leaves"
-news.chat.2,cmds/news.js,14,"still sends one message from the prompt, and no longer prints it twice"
-news.catchphrase-title,cmds/news.js,15,catchphrase of the day
-news.catchphrase-date,cmds/news.js,15,Dec 23
-news.catchphrase.1,cmds/news.js,15,"one piece of filthy slang a day under the title bar, the same for the whole crew"
-news.catchphrase.2,cmds/news.js,15,"prints it in the terminal, for when someone asks"
-news.economy-title,cmds/news.js,16,the smoke economy
-news.economy-date,cmds/news.js,16,Dec 21
-news.economy.1,cmds/news.js,16,"a wallet for everyone, starting empty. 100 money a day with payday"
-news.economy.2,cmds/news.js,16,"10 money per ad watched to the end. payday and ads share 2,000 a day for the whole crew"
-news.economy.3,cmds/news.js,16,"a cigarette business pays 10% of what went in, every day, forever. collect cashes in"
-news.economy.4,cmds/news.js,16,"SMK/money market: live candles, the book and the tape, from 1m to 1d"
-news.economy.5,cmds/news.js,16,"buy and sell SMK at the market or with a limit (buy 2 @ 95). orders, cancel, trades"
-news.economy.6,cmds/news.js,16,give someone money or SMK. it shows in the chat
-news.economy.7,cmds/news.js,16,"the richest smokers: money, SMK, open orders and the business"
-news.wall-title,cmds/news.js,17,the balcony wall
-news.wall-date,cmds/news.js,17,Dec 18
-news.wall.1,cmds/news.js,17,"the whole terminal turns into one drawing board the crew shares, live"
-news.wall.2,cmds/news.js,17,"15 colours, an eraser and 3 brush sizes. right-click erases"
-news.wall.3,cmds/news.js,17,nothing wipes it: what you paint stays until someone paints over it
-news.pot-title,cmds/news.js,18,the cigarette pot
-news.pot-date,cmds/news.js,18,Dec 17
-news.pot.1,cmds/news.js,18,put 1 to 20 cigarettes in the pot for the next break. one cigarette is one ticket
-news.pot.2,cmds/news.js,18,"without a number: who is in, and their odds"
-news.pot.3,cmds/news.js,18,the winner takes it all when the break starts. can't wait? this draws it now
-news.live-title,cmds/news.js,19,live updates + balcony weather
-news.live-date,cmds/news.js,19,Dec 17
-news.live.1,cmds/news.js,19,"chat, pokes and who-is-typing arrive instantly over one connection, no more checking every 2 seconds"
-news.live.2,cmds/news.js,19,"balcony forecast for the coming breaks: temperature, rain, wind, lighter difficulty, jacket advice, best break ⭐"
-news.live.3,cmds/news.js,19,the break-start notification now says what to wear
-news.live.4,cmds/news.js,19,this list. it shows up once when something is new
-news.pins-title,cmds/news.js,20,PINs
-news.pins-date,cmds/news.js,20,Dec 17
-news.pins.1,cmds/news.js,20,a new name asks for a 4-digit PIN; it logs you in anywhere. 5 wrong tries lock it for an hour
-news.pins.2,cmds/news.js,20,set a new PIN from a browser that is logged in (also how a forgotten one gets replaced)
-news.pins.3,cmds/news.js,20,logs you out in every browser at once
-news.pins.4,cmds/news.js,20,a name nobody used for 30 days is free again
-news.cloud-title,cmds/news.js,21,on the internet
-news.cloud-date,cmds/news.js,21,Dec 17
-news.cloud.1,cmds/news.js,21,"the terminal lives on Cloudflare now, for everyone, no laptop running serve.py"
-news.cloud.2,cmds/news.js,21,"this browser stays logged in, and nobody else can post as you"
-news.cloud.3,cmds/news.js,21,a one-time code to log in on another device
-news.cloud.4,cmds/news.js,21,"browser notifications for pokes, chat, who is going and break time"
+help.news,cmds/news.js,49,what's new in this terminal
+news.title,cmds/news.js,44,release notes
+news.new,cmds/news.js,36,new
+news.new-label,cmds/news.js,59,new:
+news.details,cmds/news.js,59,type {cmd} for the details.
+news.older,cmds/news.js,46,older: {cmd}
+news.chat-title,cmds/news.js,15,a window for the chat
+news.chat-date,cmds/news.js,15,Dec 23
+news.chat.1,cmds/news.js,15,"turns the whole terminal into the chat, with a box to type in. esc leaves"
+news.chat.2,cmds/news.js,15,"still sends one message from the prompt, and no longer prints it twice"
+news.catchphrase-title,cmds/news.js,16,catchphrase of the day
+news.catchphrase-date,cmds/news.js,16,Dec 23
+news.catchphrase.1,cmds/news.js,16,"one piece of filthy slang a day under the title bar, the same for the whole crew"
+news.catchphrase.2,cmds/news.js,16,"prints it in the terminal, for when someone asks"
+news.economy-title,cmds/news.js,17,the smoke economy
+news.economy-date,cmds/news.js,17,Dec 21
+news.economy.1,cmds/news.js,17,"a wallet for everyone, starting empty. 100 money a day with payday"
+news.economy.2,cmds/news.js,17,"10 money per ad watched to the end. payday and ads share 2,000 a day for the whole crew"
+news.economy.3,cmds/news.js,17,"a cigarette business pays 10% of what went in, every day, forever. collect cashes in"
+news.economy.4,cmds/news.js,17,"SMK/money market: live candles, the book and the tape, from 1m to 1d"
+news.economy.5,cmds/news.js,17,"buy and sell SMK at the market or with a limit (buy 2 @ 95). orders, cancel, trades"
+news.economy.6,cmds/news.js,17,give someone money or SMK. it shows in the chat
+news.economy.7,cmds/news.js,17,"the richest smokers: money, SMK, open orders and the business"
+news.wall-title,cmds/news.js,18,the balcony wall
+news.wall-date,cmds/news.js,18,Dec 18
+news.wall.1,cmds/news.js,18,"the whole terminal turns into one drawing board the crew shares, live"
+news.wall.2,cmds/news.js,18,"15 colours, an eraser and 3 brush sizes. right-click erases"
+news.wall.3,cmds/news.js,18,nothing wipes it: what you paint stays until someone paints over it
+news.pot-title,cmds/news.js,19,the cigarette pot
+news.pot-date,cmds/news.js,19,Dec 17
+news.pot.1,cmds/news.js,19,put 1 to 20 cigarettes in the pot for the next break. one cigarette is one ticket
+news.pot.2,cmds/news.js,19,"without a number: who is in, and their odds"
+news.pot.3,cmds/news.js,19,the winner takes it all when the break starts. can't wait? this draws it now
+news.live-title,cmds/news.js,20,live updates + balcony weather
+news.live-date,cmds/news.js,20,Dec 17
+news.live.1,cmds/news.js,20,"chat, pokes and who-is-typing arrive instantly over one connection, no more checking every 2 seconds"
+news.live.2,cmds/news.js,20,"balcony forecast for the coming breaks: temperature, rain, wind, lighter difficulty, jacket advice, best break ⭐"
+news.live.3,cmds/news.js,20,the break-start notification now says what to wear
+news.live.4,cmds/news.js,20,this list. it shows up once when something is new
+news.pins-title,cmds/news.js,21,PINs
+news.pins-date,cmds/news.js,21,Dec 17
+news.pins.1,cmds/news.js,21,a new name asks for a 4-digit PIN; it logs you in anywhere. 5 wrong tries lock it for an hour
+news.pins.2,cmds/news.js,21,set a new PIN from a browser that is logged in (also how a forgotten one gets replaced)
+news.pins.3,cmds/news.js,21,logs you out in every browser at once
+news.pins.4,cmds/news.js,21,a name nobody used for 30 days is free again
+news.cloud-title,cmds/news.js,22,on the internet
+news.cloud-date,cmds/news.js,22,Dec 17
+news.cloud.1,cmds/news.js,22,"the terminal lives on Cloudflare now, for everyone, no laptop running serve.py"
+news.cloud.2,cmds/news.js,22,"this browser stays logged in, and nobody else can post as you"
+news.cloud.3,cmds/news.js,22,a one-time code to log in on another device
+news.cloud.4,cmds/news.js,22,"browser notifications for pokes, chat, who is going and break time"
 market.money-unit,index.html,492,money
 market.closed,cmds/market.js,61,the market is closed here: serve.py has no economy. run {cmd} for the real one.
 market.no-money,cmds/market.js,50,"not enough money. try payday, ads, or selling something."
