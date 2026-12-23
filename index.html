@@ -68,6 +68,25 @@
     .status .clock { color: var(--yellow); }
     .status .crew { order: 1; flex: 1 1 100%; white-space: normal; color: var(--cyan); border-top: 1px solid rgba(255,255,255,.06); }
 
+    /* the chat: it turns the whole terminal into the chat window, the way the wall does */
+    .chat { display: none; flex: 1; min-height: 0; flex-direction: column; }
+    .chatting > .out, .chatting > .prompt { display: none; }
+    .chatting > .chat { display: flex; }
+    .chat-bar { display: flex; align-items: center; justify-content: space-between; padding: .5rem .9rem; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 12px; }
+    .chat-bar button { font: inherit; line-height: 1.4; color: var(--fg); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 6px; padding: .1rem .5rem; cursor: pointer; }
+    .chat-bar button:hover { background: rgba(255,255,255,.13); }
+    .chat-bar button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+    .chat .out:empty::before { content: attr(data-empty); color: var(--dim); }
+    .chat-note { padding: .25rem 1.1rem; font-size: 12px; }
+    .chat-note:empty { padding: 0; }
+    .chat .prompt { padding: .5rem .9rem .9rem; }
+    #chatBox {
+      flex: 1; min-width: 0; padding: .5rem .75rem; font: inherit; color: var(--fg); caret-color: var(--orange);
+      background: rgba(127,127,127,.12); border: 1px solid rgba(127,127,127,.4); border-radius: 8px; outline: 0;
+    }
+    #chatBox::placeholder { color: var(--dim); opacity: 1; }
+    #chatBox:focus { border-color: var(--orange); }
+
     .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
     .chips button, .dock {
       font: inherit; font-size: 13px; color: var(--fg); cursor: pointer;
@@ -109,6 +128,18 @@
 
       <div class="out" id="out" role="log" aria-live="polite"></div>
 
+      <div class="chat" id="chat">
+        <div class="chat-bar">
+          <b class="o">💬 <span data-i18n="chat.title"></span></b>
+          <button type="button" id="chatClose" data-i18n="chat.close"></button>
+        </div>
+        <div class="out" id="chatLog" role="log" aria-live="polite"></div>
+        <div class="chat-note" id="chatNote" role="status"></div>
+        <form class="prompt" id="chatForm">
+          <input id="chatBox" maxlength="200" autocomplete="off" data-i18n-label="chat.placeholder">
+        </form>
+      </div>
+
       <div class="prompt">
         <label for="cmd" class="ps" id="ps"></label>
         <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" disabled>
@@ -127,6 +158,7 @@
       <button type="button" data-cmd="yes">yes</button>
       <button type="button" data-cmd="no">no</button>
       <button type="button" data-cmd="swarm">swarm</button>
+      <button type="button" data-cmd="chat">chat</button>
       <button type="button" data-cmd="say 11:00?" id="sayChip">say 11:00?</button>
       <button type="button" data-cmd="bet">bet</button>
       <button type="button" data-cmd="schedule">schedule</button>
@@ -385,7 +417,7 @@
       const x = state.presence[p];
       if (!x) return tr('presence.not-seen');
       if (!isHere(x)) return tr('presence.seen', { ago: since(agoOf(x)) });
-      if (x.doing) return doingText(x.doing);
+      if (x.doing && !(x.doing === 'chat' && x.typing)) return doingText(x.doing);  // in the chat, typing is the news
       if (x.typing) return tr('presence.typing');
       return x.away ? tr('presence.away') : tr('presence.online');
     }
@@ -431,9 +463,10 @@
 
     function timeOf(e) { const d = new Date(e.at * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 
+    const sayLine = e => `<span class="d">${timeOf(e)}</span> <span class="${e.who === state.me ? 'g' : 'c'}">${esc(e.who)}</span>: ${esc(e.value)}`;
     function printEvent(e) {
       const who = `<span class="c">${esc(e.who)}</span>`, time = `<span class="d">${timeOf(e)}</span>`;
-      if (e.kind === 'say') print(`${time} ${who}: ${esc(e.value)}`);
+      if (e.kind === 'say') print(sayLine(e));
       else if (e.kind === 'rsvp') print(e.value === 'yes' ? `${time} <span class="g">✓</span> ${tr('event.going', { who })}` : `${time} <span class="r">✗</span> ${tr('event.said-no', { who })} <span class="d">${tr('event.shame')}</span>`);
       else if (e.kind === 'poke') {
         const mine = e.value === state.me;
@@ -539,6 +572,62 @@
       document.title = missed ? `(${missed}) ${latest}` : document.hidden ? tr('title.hidden', { time: nextBreak().label }) : TITLE;
     }
 
+    // ---------- chat window: `chat` turns the whole terminal into it, like `wall`; Esc or the red light leaves ----------
+    const MAX_CHAT = 200;
+    const chatLog = $('chatLog'), chatBox = $('chatBox');
+    const chat = [];  // the messages in the window, oldest first; it fills while closed too, and survives a reload
+    const chatOpen = () => win.classList.contains('chatting');
+    const chatNote = (html = '') => { $('chatNote').innerHTML = html; };  // why a message was not sent
+    chatBox.placeholder = tr('chat.placeholder');
+    chatLog.dataset.empty = tr('chat.silence');
+
+    function addChat(e) {
+      const atEnd = chatLog.scrollHeight - chatLog.scrollTop - chatLog.clientHeight < 40;  // don't pull down someone reading older ones
+      const d = document.createElement('div');
+      d.className = 'line';
+      d.innerHTML = sayLine(e);
+      chatLog.append(d);
+      chat.push(e);
+      if (chat.length > MAX_CHAT) { chat.shift(); chatLog.firstChild.remove(); }
+      if (atEnd || e.who === state.me) chatLog.scrollTop = chatLog.scrollHeight;
+    }
+    function clearChat() { chat.length = 0; chatLog.innerHTML = ''; }
+
+    let leftChat = null, wasMax = false;
+    // resolves when the chat is left: until then the `chat` command is still running, so the crew sees who is in it
+    function openChat() {
+      wasMax = win.classList.contains('max');
+      win.classList.add('max', 'chatting');
+      chatLog.scrollTop = chatLog.scrollHeight;
+      chatBox.focus();
+      return new Promise(res => { leftChat = res; });
+    }
+    function closeChat() {
+      if (!chatOpen()) return;
+      win.classList.remove('chatting');
+      if (!wasMax) win.classList.remove('max');
+      chatNote();
+      out.scrollTop = out.scrollHeight;  // what was printed meanwhile could not scroll a hidden terminal
+      leftChat();
+    }
+    const focusInput = () => (chatOpen() ? chatBox : cmd).focus();
+
+    $('chatForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const text = chatBox.value.trim();
+      if (!text) return;
+      if (!state.me) return chatNote(span('y', loginFirst()[0]));
+      chatBox.value = '';
+      chatNote();
+      try { applyState(await api('/api/say', { who: state.me, text })); }
+      catch (err) {
+        chatBox.value = [text, chatBox.value].filter(Boolean).join(' ');  // back in the box, to send again
+        chatNote(err.nudge ? span('y', esc(err.message)) : span('r', tr('chat.failed', { error: esc(err.message) })));
+      }
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) closeChat(); });
+    $('chatClose').addEventListener('click', closeChat);
+
     function applyState(s, quiet = false) {
       if (Array.isArray(s.breaks) && s.breaks.length && s.breaks.every(b => /^\d\d:\d\d$/.test(b))) BREAKS = s.breaks;
       if (Number.isInteger(s.break_minutes) && s.break_minutes > 0) BREAK_MIN = s.break_minutes;
@@ -547,12 +636,15 @@
       state.presence = s.presence || {};
       presenceAt = Date.now();
       state.events = s.events || [];
+      const lastChat = chat.at(-1)?.id || 0;
       if (s.pot) state.pot = s.pot;
       for (const e of state.events) {
+        if (e.kind === 'say' && e.id > lastChat) addChat(e);
         if (e.id <= lastId) continue;
         lastId = e.id;
         if (quiet) continue;
-        printEvent(e);
+        // messages belong to the chat window; the terminal shows the others' only while that is closed
+        if (e.kind !== 'say' || (!chatOpen() && e.who !== state.me)) printEvent(e);
         notifyEvent(e);
         if (document.hidden && (e.who !== state.me || e.kind === 'draw')) { missed++; latest = eventText(e); }
       }
@@ -563,9 +655,10 @@
 
     // every check-in tells the server who we are, whether we're typing and which command is running (its name only)
     let lastKey = 0, lastCmdEnd = 0, currentCmd = '';
+    const isTyping = () => !!(cmd.value.trim() || chatBox.value.trim()) && Date.now() - lastKey < TYPING_MS;
     function presenceQuery() {
       if (!state.me) return '';
-      const typing = cmd.value.trim() && Date.now() - lastKey < TYPING_MS;
+      const typing = isTyping();
       const doing = busy ? currentCmd : !typing && Date.now() - lastCmdEnd < 5000 ? currentCmd : '';
       const q = new URLSearchParams({ who: state.me });
       if (typing) q.set('typing', '1');
@@ -599,7 +692,7 @@
     // same fields as presenceQuery, sent only when one changes
     function sendPresence() {
       if (!socketOpen() || !state.me) return;
-      const typing = !!(cmd.value.trim() && Date.now() - lastKey < TYPING_MS);
+      const typing = isTyping();
       const doing = busy ? currentCmd : !typing && Date.now() - lastCmdEnd < 5000 ? currentCmd : '';
       const m = JSON.stringify({ t: 'presence', typing, away: document.hidden, doing });
       if (m !== sentPresence) { ws.send(m); sentPresence = m; }
@@ -833,7 +926,7 @@
       }
     }
 
-    cmd.addEventListener('input', () => {
+    for (const box of [cmd, chatBox]) box.addEventListener('input', () => {
       const wasIdle = Date.now() - lastKey > TYPING_MS;
       lastKey = Date.now();
       if (wasIdle && state.online) pulse();
@@ -843,6 +936,7 @@
     let hi = 0;
     cmd.addEventListener('keydown', e => {
       if (e.key === 'Enter') {
+        e.preventDefault();  // or, when `chat` moves the focus, this Enter would send the draft left in its box
         const v = cmd.value;
         cmd.value = '';
         if (asking) { print(`<span class="d">›</span> ${cmd.type === 'password' ? '•'.repeat(v.length) : esc(v)}`); answer(v); return; }
@@ -861,15 +955,15 @@
         if (match) { e.preventDefault(); cmd.value = match + (registry.find(c => c.names[0] === match)?.prefix ? ' ' : ''); }
       }
     });
-    win.addEventListener('click', e => { if (!e.target.closest('button') && !getSelection().toString()) cmd.focus(); });
+    win.addEventListener('click', e => { if (!e.target.closest('button') && !getSelection().toString()) focusInput(); });
     document.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('click', () => run(b.dataset.cmd)));
 
     // ---------- window chrome ----------
     function noExit() { shake(); return [`<span class="o">${tr('exit.none', { times: BREAKS.join(', ') })}</span>`]; }
-    $('close').addEventListener('click', () => noExit().forEach(l => print(l)));
+    $('close').addEventListener('click', () => chatOpen() ? closeChat() : noExit().forEach(l => print(l)));
     $('maximise').addEventListener('click', () => win.classList.toggle('max'));
     $('minimise').addEventListener('click', () => { win.classList.add('min'); $('dock').hidden = false; $('dock').focus(); });
-    $('dock').addEventListener('click', () => { win.classList.remove('min'); $('dock').hidden = true; cmd.focus(); });
+    $('dock').addEventListener('click', () => { win.classList.remove('min'); $('dock').hidden = true; focusInput(); });
     document.addEventListener('visibilitychange', updateTabTitle);
 
     // ---------- core commands ----------
@@ -973,12 +1067,12 @@
       if (!state.online) return offline;
       if (!await ensureMe()) return [];
       applyState(await api('/api/say', { who: state.me, text: ctx.rawArgs }));
+      return [`<span class="g">${tr('say.sent')}</span> <span class="d">${tr('say.sent-hint', { cmd: span('c', 'chat') })}</span>`];  // not the message again
     }, { group: G, prefix: true, usage: 'say <message>', help: tr('help.say') });
-    add('chat', () => {
-      const said = state.events.filter(e => e.kind === 'say').slice(-10);
+    add('chat', async () => {
       if (!state.online) return offline;
-      if (!said.length) return [`<span class="d">${tr('chat.silence', { cmd: `say ${nextBreak().label}?` })}</span>`];
-      said.forEach(printEvent);
+      await ensureMe();  // a name to write with; Enter without one opens the window just to read
+      await openChat();
     }, { group: G, help: tr('help.chat') });
     add('poke', async args => {
       if (!NAME.test(args)) return [`${tr('common.usage')} <span class="c">poke &lt;name&gt;</span> ${tr('poke.example', { cmd: 'poke dan' })}`];
@@ -1080,13 +1174,13 @@
     add('pwd', () => [`/home/smoke-break <span class="d">${tr('pwd.spiritually')}</span>`], { group: H, hidden: true });
     add('whoami', () => [state.me ? esc(state.me) : tr('whoami.guest', { cmd: '<span class="c">login &lt;name&gt;</span>' })], { group: H, hidden: true });
 
-    // ---------- session: the screen, the typed commands and the last event seen survive a reload ----------
+    // ---------- session: the screen, the chat, the typed commands and the last event seen survive a reload ----------
     const MAX_LINES = 500, MAX_HIST = 200;
     function saveSession() {
       if (!ready) return;  // never overwrite a session with a half-played intro
       SB.endSpin?.();  // nor save a half-played draw: this prints its result
       const html = [...out.children].slice(-MAX_LINES).map(l => l.outerHTML).join('');
-      try { localStorage.setItem('sb-session', JSON.stringify({ html, hist: hist.slice(-MAX_HIST), lastId })); } catch { }
+      try { localStorage.setItem('sb-session', JSON.stringify({ html, hist: hist.slice(-MAX_HIST), lastId, chat })); } catch { }
     }
     // returns whether there was a screen to restore; after `clear` there is none, so the intro plays again
     function restoreSession() {
@@ -1094,6 +1188,7 @@
         const s = JSON.parse(stored('sb-session'));
         hist.push(...s.hist);
         hi = hist.length;
+        (s.chat || []).forEach(addChat);
         if (!s.html) return false;
         out.innerHTML = s.html;
         lastId = s.lastId;
@@ -1109,7 +1204,9 @@
     async function connect(quiet) {
       try {
         const s = await api('/api/state' + presenceQuery());
-        if (!s.events.some(e => e.id >= lastId)) lastId = 0;  // a new or emptied smoke.db: the restored id means nothing there
+        // a new or emptied smoke.db: the restored ids mean nothing there
+        if (!s.events.some(e => e.id >= lastId)) lastId = 0;
+        if (chat.length && !s.events.some(e => e.id >= chat.at(-1).id)) clearChat();
         applyState(s, quiet);
         state.online = true;
         renderCrew();

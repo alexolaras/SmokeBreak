@@ -25,7 +25,7 @@ async function ring() { now = alarm; alarm = null; await smoke.alarm(); }
 async function person(name) {
   let cookie = '';
   const post = async (path, body) => {
-    now += 4000;  // below the limit of 20 posts a minute
+    now += 4000;  // below the limit of 60 posts a minute
     const res = await smoke.fetch(new Request('https://x' + path, { method: 'POST', headers: { Cookie: cookie }, body: JSON.stringify(body) }));
     cookie = res.headers.get('Set-Cookie')?.split(';')[0] ?? cookie;
     return { status: res.status, ...await res.json() };

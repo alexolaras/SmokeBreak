@@ -9,8 +9,10 @@ break ends, the list starts fresh.
 ## Features
 
 - **RSVP**: `yes` / `no` (with a few escalating jokes for `no`), `schedule`, `time`, `status`
-- **Live crew**: chat (`say`, `chat`), `poke`, `summon`, and presence that shows who is typing, away or running which
-  command, pushed over WebSockets (with polling as a fallback)
+- **Chat**: `chat` turns the whole terminal into the chat window, with a box to type in; `say <message>` sends one
+  message without leaving the prompt
+- **Live crew**: `poke`, `summon`, and presence that shows who is typing, away or running which command, pushed over
+  WebSockets (with polling as a fallback)
 - **The pot**: `bet <0-20>` puts cigarettes on the next break, one cigarette is one ticket, and one winner takes them all
   when the break starts (or sooner, with `draw`)
 - **Logins**: `login <name>` with a 4-digit PIN, `link` for a one-time code to log in on another device, and a session

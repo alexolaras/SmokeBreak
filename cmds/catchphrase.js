@@ -17,7 +17,7 @@
   const style = document.createElement('style');
   style.textContent = `
 .cotd{display:flex;flex-wrap:wrap;gap:0 .9rem;padding:.45rem 1.1rem;border-bottom:1px solid rgba(255,255,255,.06);font-size:12px}
-.win.walling .cotd{display:none}`;
+.win.walling .cotd,.win.chatting .cotd{display:none}`;
   document.head.append(style);
 
   // outside the terminal's output, which `clear` empties and a reload restores as it was, yesterday's phrase included

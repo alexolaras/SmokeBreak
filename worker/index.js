@@ -9,7 +9,7 @@ const DOING = /^[a-z0-9-]{1,16}$/;
 const MAX_BODY = 2048, MAX_TEXT = 200;
 const BREAKS = ['11:00', '13:00', '16:00', '18:00'];
 const BREAK_MINUTES = 15;
-const MAX_PRESENCE = 200, MAX_POSTS_PER_MIN = 20, MAX_CREW = 50;
+const MAX_PRESENCE = 200, MAX_POSTS_PER_MIN = 60, MAX_CREW = 50;
 const FIRST_CREW = ['victor', 'dan', 'vlad'];
 // who may mute and remove others. Only a name that already has a PIN belongs here: whoever claims it is the admin
 const ADMINS = ['alex'];

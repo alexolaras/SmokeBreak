@@ -327,6 +327,7 @@
       try { await fetchView(); } catch { } finally { refetching = false; }
     };
     timer = setInterval(() => {
+      if (el.isConnected && !canvas.clientWidth) return;  // the chat or the wall covers the terminal: a frame drawn now would be blank
       // another command, or a long stare, ends it
       if (SB.history.length !== typed || performance.now() - started > LIVE_FOR_MS) return stop();
       if (document.hidden) return;
