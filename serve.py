@@ -30,6 +30,8 @@ DOING = re.compile(r'^[a-z0-9-]{1,16}$')
 MAX_PRESENCE = 200
 MAX_BET = 20  # cigarettes per person and pot: one pack
 MAX_POSTS_PER_MIN = 60  # per client IP; summon sends one poke per crew member
+REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🚬']  # to chat messages, as in worker/index.js; the ones from its shop are not here
+REACTED_MESSAGES = 200  # how many of the newest messages come with their reactions: as many as the page keeps
 FIRST_CREW = ('victor', 'dan', 'vlad')  # who the crew starts with; grisha is left out on purpose
 MAX_CREW = 50  # the page lists the oldest users, so names added later by a spammer can't push the crew out
 KEEP = timedelta(days=7)  # the page shows the last 50 events and today's RSVPs, so older rows are never read
@@ -63,8 +65,15 @@ if not db.execute('SELECT 1 FROM users LIMIT 1').fetchone():
     db.execute('INSERT OR IGNORE INTO users (name, created_at) SELECT who, MIN(at) FROM events GROUP BY who ORDER BY MIN(at)')
 db.execute('CREATE INDEX IF NOT EXISTS events_kind_at ON events (kind, at)')
 db.execute('CREATE TABLE IF NOT EXISTS wall (id INTEGER PRIMARY KEY, cells TEXT NOT NULL, v INTEGER NOT NULL)')
+# who put which emoji under which chat message (an event's id)
+db.execute('''CREATE TABLE IF NOT EXISTS reactions (
+    event INTEGER NOT NULL,
+    name  TEXT NOT NULL,
+    emoji TEXT NOT NULL,
+    PRIMARY KEY (event, name, emoji))''')
 # ponytail: pruned at startup only; prune in add_event too if the server ever runs for weeks
 db.execute('DELETE FROM events WHERE at < ?', (time.time() - KEEP.total_seconds(),))
+db.execute('DELETE FROM reactions WHERE event < (SELECT MIN(id) FROM events)')
 db.commit()
 
 
@@ -168,6 +177,24 @@ def paint(cells):
     return w['v']
 
 
+def react(who, event, emoji, on):
+    """Puts an emoji of who under a chat message, or takes it back."""
+    with db:
+        if on:
+            db.execute('INSERT OR IGNORE INTO reactions (event, name, emoji) VALUES (?, ?, ?)', (event, who, emoji))
+        else:
+            db.execute('DELETE FROM reactions WHERE event = ? AND name = ? AND emoji = ?', (event, who, emoji))
+
+
+def reactions():
+    """{message id: {emoji: [who, ...]}} of the newest messages, in the order they came."""
+    oldest = db.execute("SELECT id FROM events WHERE kind = 'say' ORDER BY at DESC LIMIT 1 OFFSET ?", (REACTED_MESSAGES - 1,)).fetchone()
+    found = {}
+    for event, name, emoji in db.execute('SELECT event, name, emoji FROM reactions WHERE event >= ? ORDER BY rowid', (oldest[0] if oldest else 0,)):
+        found.setdefault(event, {}).setdefault(emoji, []).append(name)
+    return found
+
+
 def snapshot():
     draw()
     rows = db.execute('SELECT id, who, kind, value, at FROM events ORDER BY id DESC LIMIT 50').fetchall()
@@ -178,7 +205,7 @@ def snapshot():
     seen = {who: {'ago': int(now - p['seen']), 'typing': p['typing'], 'away': p['away'], 'doing': p['doing']}
             for who, p in presence.items()}
     return {'breaks': BREAKS, 'break_minutes': BREAK_MINUTES, 'people': people, 'rsvp': rsvp, 'presence': seen,
-            'events': [dict(zip(COLS, r)) for r in reversed(rows)],
+            'events': [dict(zip(COLS, r)) for r in reversed(rows)], 'react': REACTIONS, 'reactions': reactions(),
             'pot': {'draw_at': next_start(datetime.now()), 'bets': dict(db.execute('SELECT name, cigs FROM bets ORDER BY rowid'))}}
 
 
@@ -204,6 +231,13 @@ def apply(path, data):
         if not NAME.match(to):
             return 400, {'error': 'bad name'}
         add_event(who, 'poke', to)
+    elif path == '/api/react':
+        event, emoji, on = data.get('id'), data.get('emoji'), data.get('on')
+        if type(event) is not int or emoji not in REACTIONS or type(on) is not bool:
+            return 400, {'error': 'bad reaction'}
+        if not db.execute("SELECT 1 FROM events WHERE id = ? AND kind = 'say'", (event,)).fetchone():
+            return 404, {'error': 'no such message'}
+        react(who, event, emoji, on)
     elif path == '/api/wall':
         cells = data.get('cells')
         if not isinstance(cells, str) or not WALL_PAINT.fullmatch(cells) \
