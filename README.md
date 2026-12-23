@@ -27,6 +27,8 @@ break ends, the list starts fresh.
   first. The worker only: `serve.py` has no economy
 - **Balcony wall**: `wall` turns the whole terminal into one drawing board the crew shares live. Nothing wipes it:
   what you paint stays until someone paints over it
+- **Catchphrase of the day**: one piece of filthy slang and what it means, under the title bar. The same for the whole
+  crew, a new one every day, not safe for work. `catchphrase` prints it. Add more as `catchphrase.<n>` in `i18n/strings.csv`
 - **Notifications**: `notify` turns on browser notifications for pokes, chat and breaks
 - **Command packs**: games, fake devops tools, visual effects, a balcony weather forecast and release notes
 - **Localisation**: every phrase lives in `i18n/strings.csv`, ready for more languages
@@ -38,7 +40,7 @@ Type `help` on the page for the full list. Some commands are hidden on purpose.
 | Path | What it is |
 | --- | --- |
 | `index.html` | The whole page: styles, the terminal, the core commands and the client for the API |
-| `cmds/*.js` | Command packs loaded after the page: `games`, `devops`, `fx`, `weather`, `wall`, `pot`, `news`, `market` |
+| `cmds/*.js` | Command packs loaded after the page: `games`, `devops`, `fx`, `weather`, `wall`, `pot`, `news`, `market`, `catchphrase` |
 | `cmds/market-engine.js` | The SMK price formula, the bots' ladder and the candles, shared by the worker and the page |
 | `ads.html` | The ad network: watch an ad, get 10 money |
 | `i18n/strings.csv` | Every string the page shows, one column per language |

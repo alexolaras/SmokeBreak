@@ -11,6 +11,7 @@
   // the command each item is about ('' for none), in the order of the release's numbered strings
   const note = (id, title, date, texts, cmds) => ({ id, title: tr(title), date: tr(date), items: cmds.map((cmd, i) => [cmd, texts[i] || '']) });
   const NOTES = [
+    note('2026-12-23-catchphrase', 'news.catchphrase-title', 'news.catchphrase-date', L10n.list('news.catchphrase'), ['', 'phrase']),
     note('2026-12-21-economy', 'news.economy-title', 'news.economy-date', L10n.list('news.economy'), ['payday', 'ads', 'invest', 'market', 'buy', 'give', 'rich']),
     note('2026-12-18-wall', 'news.wall-title', 'news.wall-date', L10n.list('news.wall'), ['wall', '', '']),
     note('2026-12-17-pot', 'news.pot-title', 'news.pot-date', L10n.list('news.pot'), ['bet', 'bet', 'draw']),
