@@ -12,6 +12,10 @@ break ends, the list starts fresh.
 - **Chat**: `chat` turns the whole terminal into the chat window, with a box to type in; `say <message>` sends one
   message without leaving the prompt. Point at a message (or tap `☺+`) to react to it with an emoji: six are for everyone,
   the shop sells more
+- **Video call**: `call` opens one room for the whole crew, up to 8 at once, with camera, microphone and screen sharing. You
+  see yourself first; nobody else does until you press join. Esc shrinks the call to a strip above the terminal, so the chat
+  and every command keep working. `m` mutes, `v` turns the camera off, a click on someone makes them big, `hangup` leaves.
+  The worker only: `serve.py` has no WebSockets to set a call up with
 - **Live crew**: `poke`, `summon`, and presence that shows who is typing, away or running which command, pushed over
   WebSockets (with polling as a fallback)
 - **The pot**: `bet <0-20>` puts cigarettes on the next break, one cigarette is one ticket, and one winner takes them all
@@ -48,13 +52,13 @@ Type `help` on the page for the full list. Some commands are hidden on purpose.
 | Path | What it is |
 | --- | --- |
 | `index.html` | The whole page: styles, the terminal, the core commands and the client for the API |
-| `cmds/*.js` | Command packs loaded after the page: `games`, `devops`, `fx`, `weather`, `wall`, `pot`, `news`, `market`, `shop`, `catchphrase` |
+| `cmds/*.js` | Command packs loaded after the page: `games`, `devops`, `fx`, `weather`, `call`, `wall`, `pot`, `news`, `market`, `shop`, `catchphrase` |
 | `cmds/market-engine.js` | The SMK price formula, the bots' ladder and the candles, shared by the worker and the page |
 | `ads.html` | The ad network: watch an ad, get 10 money |
 | `i18n/strings.csv` | Every string the page shows, one column per language |
 | `i18n/sync-csv.mjs` | Checks the strings file against the code and refreshes its `file` and `line` columns |
 | `worker/index.js` | The API on Cloudflare Workers: one Durable Object (`Smoke`) with SQLite storage |
-| `worker/*.test.mjs` | Tests for logins, admin actions, live updates, the wall, the pot, the market, the shop and the reactions |
+| `worker/*.test.mjs` | Tests for logins, admin actions, live updates, the video call, the wall, the pot, the market, the shop and the reactions |
 | `serve.py` | A small local server with the same core API, stored in `smoke.db` |
 | `wrangler.jsonc` | Cloudflare Workers configuration |
 | `.assetsignore` | Keeps everything but the page, the command packs and the strings out of the deployed assets |
@@ -96,6 +100,7 @@ These are the same checks CI runs on every pull request. The worker tests need *
 node --check worker/index.js
 node worker/login.test.mjs
 node worker/live.test.mjs
+node worker/call.test.mjs
 node worker/wall.test.mjs
 node worker/pot.test.mjs
 node worker/market.test.mjs
@@ -121,6 +126,22 @@ To lock the deployed API, set a key and share the link as `https://<site>/#k=<ke
 npx wrangler secret put SMOKE_KEY
 ```
 
+### Video calls behind strict networks
+
+Picture and sound go straight from browser to browser (WebRTC), never through the worker, so everyone in a call can find out
+the others' IP addresses. Some office, hotel and mobile networks block such direct connections: the person's tile then says
+there is no way through. A relay (TURN) fixes that. Cloudflare has one, with 1,000 GB a month free at the time of writing:
+
+1. In the Cloudflare dashboard open **Realtime > TURN Server** and create a key. Its secret is only shown once.
+2. Give both parts to the worker:
+
+   ```sh
+   npx wrangler secret put TURN_KEY_ID
+   npx wrangler secret put TURN_KEY_API_TOKEN
+   ```
+
+Without them calls work wherever a direct connection does.
+
 ## Configuration
 
 | Setting | Where |
@@ -128,6 +149,8 @@ npx wrangler secret put SMOKE_KEY
 | Break times and length | `BREAKS` and `BREAK_MINUTES` in `worker/index.js` and `serve.py` (the page reads them from `/api/state`) |
 | Time zone for breaks | `TZ_NAME` in `wrangler.jsonc` (currently `Europe/Bucharest`) |
 | Admins | `ADMINS` in `worker/index.js`. Only add a name that already has a PIN: whoever claims it becomes the admin |
+| People in a call at once | `MAX_CALL` in `worker/index.js`. Everyone sends their picture to everyone else, so more people need more upload and processor from each |
+| Relay for video calls | The secrets `TURN_KEY_ID` and `TURN_KEY_API_TOKEN`, see above |
 | Shop items and prices | `SHOP` in `worker/index.js`. A name style also needs a `.n-<id>` class in `index.html`, a theme its colours in `THEMES` and its id in `SOLD` in `cmds/fx.js`; `shop.about.<id>` in the strings is its description |
 | Reactions everyone has | `REACTIONS` in `worker/index.js` and `serve.py` (the page gets them from `/api/state`) |
 | Starting crew | `FIRST_CREW` in `worker/index.js` and `serve.py` |
