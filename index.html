@@ -190,6 +190,7 @@
       <button type="button" data-cmd="no">no</button>
       <button type="button" data-cmd="swarm">swarm</button>
       <button type="button" data-cmd="chat">chat</button>
+      <button type="button" data-cmd="call">call</button>
       <button type="button" data-cmd="say 11:00?" id="sayChip">say 11:00?</button>
       <button type="button" data-cmd="bet">bet</button>
       <button type="button" data-cmd="schedule">schedule</button>
@@ -306,7 +307,7 @@
     L10n.apply();
 
     // people: the crew from the server's users table; this default only lasts until the first snapshot (or for good offline)
-    const state = { me: stored('sb-me'), going: false, online: false, rsvp: {}, presence: {}, events: [], people: ['victor', 'dan', 'vlad'], looks: {}, react: [], reactions: {}, pot: { draw_at: 0, bets: {} } };
+    const state = { me: stored('sb-me'), going: false, online: false, rsvp: {}, presence: {}, events: [], people: ['victor', 'dan', 'vlad'], looks: {}, react: [], reactions: {}, pot: { draw_at: 0, bets: {} }, call: [] };
     // a name the way its owner dressed it in the shop (cmds/shop.js): their name style instead of cls, then their badge.
     // width: columns to fill, for lists; an emoji takes two
     function nameHtml(p, cls = '', width = 0) {
@@ -455,8 +456,11 @@
       const x = state.presence[p];
       if (!x) return tr('presence.not-seen');
       if (!isHere(x)) return tr('presence.seen', { ago: since(agoOf(x)) });
+      const calling = state.call.some(c => c.who === p);  // it goes on while they use the terminal
+      if (calling && x.doing === 'call') return tr('presence.call');
       if (x.doing && !(x.doing === 'chat' && x.typing)) return doingText(x.doing);  // in the chat, typing is the news
       if (x.typing) return tr('presence.typing');
+      if (calling) return tr('presence.call');
       return x.away ? tr('presence.away') : tr('presence.online');
     }
     const rsvpMark = p => state.rsvp[p] === 'yes' ? ' ✓' : state.rsvp[p] === 'no' ? ' ✗' : '';
@@ -485,7 +489,7 @@
     let lastId = 0;
     const API_KEY = new URLSearchParams(location.hash.slice(1)).get('k') || '';  // only checked when serve.py runs with SMOKE_KEY
     // refusals that get a friendly line instead of a segfault
-    const NUDGES = { muted: 'mute.nudge', 'no such user': 'admin.no-user', 'is an admin': 'admin.immune', 'bad bet': 'bet.bad', 'pot not ready': 'draw.not-ready', 'reaction not yours': 'react.not-yours' };
+    const NUDGES = { muted: 'mute.nudge', 'no such user': 'admin.no-user', 'is an admin': 'admin.immune', 'bad bet': 'bet.bad', 'pot not ready': 'draw.not-ready', 'reaction not yours': 'react.not-yours', 'call full': 'call.full' };
     // what a muted person reads: a random reason (a new one for every message they try to send) and the time left
     const MUTE_REASONS = L10n.list('mute.reason');
     const muteVars = seconds => ({ reason: pick(MUTE_REASONS), left: `${Math.floor(seconds / 60)}:${pad(seconds % 60)}` });
@@ -523,6 +527,7 @@
       } else if (e.kind === 'bet') print(`${time} 🎲 ${e.value === '0' ? tr('event.bet-back', { who }) : tr('event.bet', { who, n: span('y', e.value) })}`);
       else if (e.kind === 'draw') printDraw(e);
       else if (e.kind === 'give') print(`${time} 🎁 ${giftText(e, who, target => nameHtml(target, target === state.me ? 'o' : 'c'))}`);
+      else if (e.kind === 'call') print(`${time} 📹 ${tr('event.call', { who })}${e.who === state.me ? '' : ` ${span('d', tr('event.call-join', { cmd: span('c', 'call') }))}`}`);
       else if (e.kind === 'shop') print(`${time} 🛍️ ${tr('event.bought', { who, item: span('y', esc(e.value)) })}`);
     }
 
@@ -590,6 +595,7 @@
       if (e.who === state.me) return;
       if (e.kind === 'poke' && e.value === state.me) notify(tr('notify.poked', { who: e.who }), `${nextBreak().label}?`, 'poke');
       else if (e.kind === 'say') notify(`💬 ${e.who}`, e.value, 'chat');
+      else if (e.kind === 'call') notify(`📹 ${eventText(e)}`, tr('notify.call-body'), 'call');
       else if (e.kind === 'rsvp' && e.value === 'yes') notify(tr('notify.going', { who: e.who }), tr('notify.going-body', { time: nextBreak().label }), 'rsvp');
     }
 
@@ -602,6 +608,7 @@
       if (e.kind === 'remove') return tr('event.removed', { who: e.who, target: e.value });
       if (e.kind === 'give') return giftText(e, e.who, to => to === state.me ? tr('common.you') : to);
       if (e.kind === 'shop') return tr('event.bought', { who: e.who, item: e.value });
+      if (e.kind === 'call') return tr('event.call', { who: e.who });
       if (e.kind === 'bet') return e.value === '0' ? tr('event.bet-back', { who: e.who }) : tr('event.bet', { who: e.who, n: e.value });
       if (e.kind === 'draw') {
         const bets = JSON.parse(e.value);  // who won stays a secret until they look at the page
@@ -769,6 +776,7 @@
       if (Array.isArray(s.people) && s.people.length) state.people = s.people;
       state.rsvp = s.rsvp || {};
       state.presence = s.presence || {};
+      state.call = s.call || [];
       presenceAt = Date.now();
       const looks = s.looks || {};
       if (JSON.stringify(looks) !== JSON.stringify(state.looks)) {  // someone changed clothes, maybe you
@@ -829,9 +837,11 @@
     // Polling (sync every POLL_MS) is only the fallback while the socket is down, and for serve.py, which has none.
     let ws = null, wsWho = null, wsRetry = 1000, wsFailed = 0, wsWorked = false, pollTimer = 0, sentPresence = '';
     const socketOpen = () => ws && ws.readyState === 1;
-    // command packs hear the socket's other messages: SB.listen('wall', fn) gets every { t: 'wall', ... }
+    // command packs hear the socket's messages: SB.listen('wall', fn) gets every { t: 'wall', ... }, and 'open' is the socket
+    // having (re)opened. Unlike SB.state, which answers to requests change too, 'state' messages come in the server's order
     const listeners = {};
     const listen = (t, fn) => { (listeners[t] ||= []).push(fn); };
+    const tell = (t, d) => { for (const fn of listeners[t] || []) fn(d); };
     function startPolling() { if (!pollTimer) pollTimer = setInterval(sync, POLL_MS); }
     function stopPolling() { clearInterval(pollTimer); pollTimer = 0; }
 
@@ -858,13 +868,14 @@
         wsRetry = 1000; wsFailed = 0; wsWorked = true; stopPolling(); sentPresence = '';
         $('net').textContent = tr('net.live');
         sendPresence();
+        tell('open');
       };
       s.onmessage = e => {
         if (ws !== s || e.data === 'pong') return;
         let d;
         try { d = JSON.parse(e.data); } catch { return; }
         if (d.t === 'state') applyState(d);
-        else for (const fn of listeners[d.t] || []) fn(d);
+        tell(d.t, d);
       };
       s.onclose = () => {
         if (ws !== s) return;  // replaced on purpose by reconnectSocket
@@ -1422,6 +1433,7 @@
       nextBreak,
       api, ensureMe, listen,
       live: socketOpen,  // false: the page polls, and so must a pack that wants news
+      send: m => { if (socketOpen()) ws.send(JSON.stringify(m)); },
       get breaks() { return BREAKS; },
       state, history: hist, reduce, win, cmd, boot
     };
@@ -1439,7 +1451,7 @@
   (async () => {
     await L10n.load('i18n/strings.csv');
     startApp();
-    for (const src of ['cmds/games.js', 'cmds/devops.js', 'cmds/fx.js', 'cmds/weather.js', 'cmds/wall.js', 'cmds/pot.js', 'cmds/news.js', 'cmds/market.js', 'cmds/shop.js', 'cmds/catchphrase.js'])
+    for (const src of ['cmds/games.js', 'cmds/devops.js', 'cmds/fx.js', 'cmds/weather.js', 'cmds/call.js', 'cmds/wall.js', 'cmds/pot.js', 'cmds/news.js', 'cmds/market.js', 'cmds/shop.js', 'cmds/catchphrase.js'])
       await loadScript(src).catch(err => console.error('smoke-break:', err.message));  // a missing pack leaves the others working
     SB.boot();
   })();

@@ -24,6 +24,16 @@ const PIN_TRIES = 5, PIN_LOCK_SECONDS = 3600;  // 10000 PINs at 5 guesses an hou
 const TOUCH_SECONDS = 3600;       // how often a session in use saves that it is (every poll would be too many writes)
 const LINK_SECONDS = 600, LINK_TRIES = 5;
 const MAX_SOCKETS = 200, MAX_SOCKET_MSGS_PER_MIN = 60, MAX_SOCKET_MSG = 300;
+// the video call: one room for the crew. The browsers send each other picture and sound directly, each to everyone else,
+// so every person more costs everyone in it upload and processor: past about this many it gets bad
+const MAX_CALL = 8;
+// the handshakes between two browsers in the call (WebRTC offers, answers and addresses) go through the socket, with their own limits
+const MAX_SIGNAL = 32000, MAX_SIGNALS_PER_MIN = 600;
+const CALL_NEWS_SECONDS = 120;    // a call that stops and starts again within this is announced once
+// Finds a browser's public address. Enough at home and in most offices; a network that blocks direct connections needs a
+// relay (TURN): with the secrets TURN_KEY_ID and TURN_KEY_API_TOKEN set, Cloudflare's is offered as well
+const STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+const TURN_SECONDS = 24 * 3600;   // how long a relay login works, so also the longest a relayed call can last
 const LINK_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';  // no 0/O or 1/I/L
 // the balcony wall: one shared picture of WALL_W x WALL_H cells, each one hex digit, a colour of the page's palette (0: empty).
 // It is never wiped. Changing the size starts a new, empty wall, because the old cells would land in the wrong places.
@@ -102,8 +112,8 @@ function withCookie(res, value) {
   return res;
 }
 
-function randomToken() {
-  return [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
+function randomToken(bytes = 32) {
+  return [...crypto.getRandomValues(new Uint8Array(bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
 function randomCode() {
@@ -160,6 +170,7 @@ export class Smoke extends DurableObject {
     // a sleeping object answers the page's keep-alive pings without waking up
     if (globalThis.WebSocketRequestResponsePair) ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     this.tz = env.TZ_NAME || 'UTC';
+    this.turn = { id: env.TURN_KEY_ID || '', token: env.TURN_KEY_API_TOKEN || '' };
     this.presence = new Map();     // who -> check-in; transient on purpose
     this.recentPosts = new Map();  // ip -> POST times in the last minute
     this.wallPosts = new Map();    // the same for the wall, which has its own limit
@@ -236,27 +247,108 @@ export class Smoke extends DurableObject {
     if (this.sockets().length >= MAX_SOCKETS) return json(503, { error: 'too many connections' });
     const { 0: client, 1: server } = new WebSocketPair();
     this.host.acceptWebSocket(server);
-    server.serializeAttachment({ who, typing: false, away: false, doing: '', n: 0, since: Date.now() });
+    server.serializeAttachment({ who, typing: false, away: false, doing: '', n: 0, signals: 0, since: Date.now(), call: null });
     this.broadcast();  // the new page gets the state, everyone else sees it arrive
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  // the page sends { t: 'presence', typing, away, doing } only when one of them changes
+  // The page sends { t: 'presence', typing, away, doing } only when one of them changes, { t: 'call', on, mic, cam, screen }
+  // to join the video call, change what it sends there or leave, and { t: 'signal', to, data } to someone else in the call.
   webSocketMessage(ws, message) {
-    if (typeof message !== 'string' || message.length > MAX_SOCKET_MSG) return;
+    const signal = typeof message === 'string' && message.startsWith('{"t":"signal"');
+    if (typeof message !== 'string' || message.length > (signal ? MAX_SIGNAL : MAX_SOCKET_MSG)) return;
     const a = ws.deserializeAttachment();
     if (!a) return;
     const now = Date.now();
-    if (now - a.since > 60000) { a.n = 0; a.since = now; }
-    if (++a.n > MAX_SOCKET_MSGS_PER_MIN) return ws.serializeAttachment(a);
+    if (now - a.since > 60000) { a.n = a.signals = 0; a.since = now; }
+    if (signal ? ++a.signals > MAX_SIGNALS_PER_MIN : ++a.n > MAX_SOCKET_MSGS_PER_MIN) return ws.serializeAttachment(a);
+    ws.serializeAttachment(a);
     let m;
-    try { m = JSON.parse(message); } catch { return ws.serializeAttachment(a); }
-    if (!a.who || !m || m.t !== 'presence') return ws.serializeAttachment(a);  // guests watch, they don't show up
+    try { m = JSON.parse(message); } catch { return; }
+    if (!m) return;
+    if (m.t === 'call') return this.setCall(ws, a, m);
+    if (!a.who) return;  // guests watch, they don't show up
+    if (m.t === 'signal') return this.signal(a, m);
+    if (m.t !== 'presence') return;
     const doing = typeof m.doing === 'string' && DOING.test(m.doing) ? m.doing : '';
     const changed = a.typing !== (m.typing === true) || a.away !== (m.away === true) || a.doing !== doing;
     Object.assign(a, { typing: m.typing === true, away: m.away === true, doing });
     ws.serializeAttachment(a);
     if (changed) this.broadcast();
+  }
+
+  // ---------- the video call ----------
+  // Picture and sound never come here: the object knows who is in the call and passes on their browsers' handshakes.
+  // Being in it is part of the socket, so it survives the object's sleep and ends when the page closes. Every page gets
+  // the list with the state; those in the call connect to each other from it (cmds/call.js).
+  callers() {
+    return this.sockets().map(ws => ({ ws, a: ws.deserializeAttachment() })).filter(c => c.a?.who && c.a.call);
+  }
+
+  // someone who is in already can always come in again: their new page takes the old one's place
+  callFull(who) {
+    return this.callers().filter(c => c.a.who !== who).length >= MAX_CALL;
+  }
+
+  setCall(ws, a, m) {
+    const refuse = error => { try { ws.send(JSON.stringify({ t: 'call', error })); } catch { } };
+    if (m.on !== true) {
+      if (!a.call) return;
+      a.call = null;
+    } else {
+      const sends = { mic: m.mic === true, cam: m.cam === true, screen: m.screen === true };
+      if (a.call) Object.assign(a.call, sends);
+      else {
+        if (!a.who) return refuse('login first');
+        if (this.mutedFor(a.who)) return refuse('muted');
+        if (this.callFull(a.who)) return refuse('call full');
+        this.dropCall(a.who, 'moved');
+        if (!this.callers().length) this.announceCall(a.who);
+        a.call = { id: randomToken(8), ...sends };
+        try { ws.send(JSON.stringify({ t: 'call', id: a.call.id })); } catch { }  // before the list that has it
+      }
+    }
+    ws.serializeAttachment(a);
+    this.broadcast();
+  }
+
+  announceCall(who) {
+    const last = this.sql.exec("SELECT MAX(at) AS at FROM events WHERE kind = 'call'").toArray()[0].at ?? 0;
+    if (Date.now() / 1000 - last > CALL_NEWS_SECONDS) this.addEvent(who, 'call', '');
+  }
+
+  // takes `who` out of the call and tells their page why; the caller broadcasts
+  dropCall(who, error) {
+    for (const { ws, a } of this.callers()) if (a.who === who) {
+      a.call = null;
+      ws.serializeAttachment(a);
+      try { ws.send(JSON.stringify({ t: 'call', error })); } catch { }
+    }
+  }
+
+  // only between two people in the call; the sender's id is the server's, so nobody can pose as someone else
+  signal(a, m) {
+    if (!a.call || !m.data || typeof m.data !== 'object') return;
+    const to = this.callers().find(c => c.a.call.id === m.to);
+    if (to) try { to.ws.send(JSON.stringify({ t: 'signal', from: a.call.id, data: m.data })); } catch { }
+  }
+
+  // how the browsers find a way to each other. Without the relay most calls still work, so its failure stops nobody
+  async iceServers() {
+    if (!this.turn.id || !this.turn.token) return STUN;
+    try {
+      const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${this.turn.id}/credentials/generate-ice-servers`, {
+        method: 'POST', headers: { Authorization: `Bearer ${this.turn.token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ttl: TURN_SECONDS }), signal: AbortSignal.timeout(5000),
+      });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const { iceServers } = await r.json();
+      if (!Array.isArray(iceServers) || !iceServers.length) throw new Error('no servers in the answer');
+      return iceServers;
+    } catch (err) {
+      console.error('no TURN relay for this call:', err.message);
+      return STUN;
+    }
   }
 
   webSocketClose(ws) {
@@ -414,7 +506,8 @@ export class Smoke extends DurableObject {
       l.doing ||= a.doing;
     }
     Object.assign(presence, live);
-    return { breaks: BREAKS, break_minutes: BREAK_MINUTES, people, rsvp, presence, events, looks, react: REACTIONS, reactions, pot: { draw_at: next, bets } };
+    return { breaks: BREAKS, break_minutes: BREAK_MINUTES, people, rsvp, presence, events, looks, react: REACTIONS, reactions, pot: { draw_at: next, bets },
+      call: this.callers().map(({ a }) => ({ who: a.who, ...a.call })) };
   }
 
   // ---------- the economy: wallets, gifts, payday, the cigarette business and the SMK/money market ----------
@@ -841,6 +934,7 @@ export class Smoke extends DurableObject {
       if (!MUTE_MINUTES.includes(data.minutes)) return json(400, { error: 'minutes must be 1, 5 or 15' });
       this.sql.exec('INSERT OR REPLACE INTO mutes (name, until) VALUES (?, ?)', to, Date.now() / 1000 + data.minutes * 60);
       this.addEvent(who, 'mute', `${to} ${data.minutes}`);
+      this.dropCall(to, 'muted');  // talking is what a mute stops
       return null;
     }
     // the chat keeps what they said, and a mute outlives the removal, so coming back doesn't end it
@@ -953,6 +1047,12 @@ export class Smoke extends DurableObject {
       if (!PIN.test(pin)) return json(400, { error: 'a PIN is 4 digits' });
       this.savePin(who, await hashPin(who, pin));
       return json(200, { pin: true });
+    }
+    if (url.pathname === '/api/call') {  // asked before joining over the socket, which has no good way to say no
+      const muted = this.mutedFor(who);
+      if (muted) return muted;
+      if (this.callFull(who)) return json(409, { error: 'call full' });
+      return json(200, { ice: await this.iceServers() });
     }
     if (ECONOMY.includes(url.pathname)) {
       const res = this.economy(url.pathname, who, data);

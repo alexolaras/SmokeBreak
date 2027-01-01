@@ -28,6 +28,7 @@ jobs:
       - run: node --check worker/index.js
       - run: node worker/login.test.mjs
       - run: node worker/live.test.mjs
+      - run: node worker/call.test.mjs
       - run: node worker/wall.test.mjs
       - run: node worker/pot.test.mjs
       - run: node worker/market.test.mjs
